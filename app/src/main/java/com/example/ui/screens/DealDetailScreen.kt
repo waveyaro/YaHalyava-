@@ -59,11 +59,17 @@ import com.example.data.model.DealBadge
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
+import com.example.data.model.SocialChannelEntity
 import com.example.ui.PortalText
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.BadgePill
 import com.example.ui.components.DealMediaImage
+import com.example.ui.components.SocialShareSection
+import com.example.ui.components.SocialShareTarget
+import com.example.ui.components.YaHalyavaWatermarkBadge
+import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.openExternalUrlSafely
+import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
@@ -77,7 +83,8 @@ fun DealDetailScreen(
     onBookmarkToggle: (DealEntity) -> Unit,
     onAdClick: (AdPlacementEntity) -> Unit,
     onShowMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    socialChannels: List<SocialChannelEntity> = emptyList()
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -95,7 +102,15 @@ fun DealDetailScreen(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = PortalText.tr(language, "Aktion nicht gefunden", "Акция не найдена"),
+                text = PortalText.tr(
+                    language,
+                    uk = "Акцію не знайдено",
+                    de = "Aktion nicht gefunden",
+                    en = "Deal not found",
+                    he = "המבצע לא נמצא",
+                    fr = "Offre introuvable",
+                    ru = "Акция не найдена"
+                ),
                 style = MaterialTheme.typography.titleMedium
             )
         }
@@ -175,14 +190,21 @@ fun DealDetailScreen(
                             ) {
                                 IconButton(
                                     onClick = {
-                                        val shareText = "${deal.title}\n${deal.summary}\n${deal.targetUrl}".trim()
-                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, shareText)
-                                        }
-                                        context.startActivity(Intent.createChooser(shareIntent, "YaHalyava"))
+                                        shareToSocialTarget(
+                                            context = context,
+                                            clipboard = clipboard,
+                                            target = SocialShareTarget.SYSTEM_CHOOSER,
+                                            title = deal.title,
+                                            summary = deal.summary,
+                                            url = deal.targetUrl,
+                                            promoCode = deal.promoCode,
+                                            language = language,
+                                            onShowMessage = onShowMessage
+                                        )
                                     },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("detail_top_share_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Share,
@@ -193,6 +215,12 @@ fun DealDetailScreen(
                             }
                         }
                     }
+
+                    YaHalyavaWatermarkBadge(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp)
+                    )
                 }
             }
 
@@ -259,7 +287,17 @@ fun DealDetailScreen(
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "${deal.viewsCount} ${PortalText.tr(language, "Aufrufe", "просм.")}",
+                                text = "${deal.viewsCount} ${
+                                    PortalText.tr(
+                                        language,
+                                        uk = "перегл.",
+                                        de = "Aufrufe",
+                                        en = "views",
+                                        he = "צפיות",
+                                        fr = "vues",
+                                        ru = "просм."
+                                    )
+                                }",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -280,8 +318,12 @@ fun DealDetailScreen(
                                 onShowMessage(
                                     PortalText.tr(
                                         language,
-                                        "Gutscheincode kopiert: ${deal.promoCode}",
-                                        "Промокод скопирован: ${deal.promoCode}"
+                                        uk = "Промокод скопійовано: ${deal.promoCode}",
+                                        de = "Gutscheincode kopiert: ${deal.promoCode}",
+                                        en = "Promo code copied: ${deal.promoCode}",
+                                        he = "הקוד הועתק: ${deal.promoCode}",
+                                        fr = "Code promo copié : ${deal.promoCode}",
+                                        ru = "Промокод скопирован: ${deal.promoCode}"
                                     )
                                 )
                             },
@@ -296,7 +338,15 @@ fun DealDetailScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = PortalText.tr(language, "Aktionscode / Gutschein", "Промокод акции"),
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Секретний промокод",
+                                        de = "Aktionscode / Gutschein",
+                                        en = "Promo Code",
+                                        he = "קוד קופון",
+                                        fr = "Code promo",
+                                        ru = "Промокод акции"
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -323,7 +373,15 @@ fun DealDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = PortalText.tr(language, "Kopieren", "Копировать"),
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Копіювати",
+                                        de = "Kopieren",
+                                        en = "Copy",
+                                        he = "העתק",
+                                        fr = "Copier",
+                                        ru = "Копировать"
+                                    ),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = Color.White
                                 )
@@ -350,7 +408,15 @@ fun DealDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = PortalText.tr(language, "Details & Teilnahme", "Условия и участие"),
+                            text = PortalText.tr(
+                                language,
+                                uk = "Як забрати свою шару",
+                                de = "Details & Teilnahme",
+                                en = "How to claim & details",
+                                he = "פרטים והשתתפות",
+                                fr = "Détails et participation",
+                                ru = "Условия и участие"
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = EmeraldSecondary
                         )
@@ -364,6 +430,19 @@ fun DealDetailScreen(
                 }
             }
 
+            item(key = "deal_social_share") {
+                SocialShareSection(
+                    title = deal.title,
+                    summary = deal.summary.ifBlank { deal.description.take(180) },
+                    url = deal.targetUrl,
+                    promoCode = deal.promoCode,
+                    language = language,
+                    onShowMessage = onShowMessage,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    socialChannels = socialChannels
+                )
+            }
+
             if (deal.targetUrl.isNotBlank()) {
                 item(key = "cta_button") {
                     Button(
@@ -373,8 +452,12 @@ fun DealDetailScreen(
                                 onShowMessage(
                                     PortalText.tr(
                                         language,
-                                        "Ungültiger Link",
-                                        "Некорректная ссылка"
+                                        uk = "Некоректне посилання",
+                                        de = "Ungültiger Link",
+                                        en = "Invalid link",
+                                        he = "קישור לא תקין",
+                                        fr = "Lien invalide",
+                                        ru = "Некорректная ссылка"
                                     )
                                 )
                             }
@@ -388,7 +471,15 @@ fun DealDetailScreen(
                             .testTag("open_deal_link_button")
                     ) {
                         Text(
-                            text = PortalText.tr(language, "Zur Aktion & Mitmachen", "Перейти к акции"),
+                            text = PortalText.tr(
+                                language,
+                                uk = "Забрати шару зараз!",
+                                de = "Zur Aktion & Mitmachen",
+                                en = "Claim Offer Now",
+                                he = "למבצע ולהשתתפות",
+                                fr = "Profiter de l'offre",
+                                ru = "Перейти к акции"
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
@@ -411,6 +502,10 @@ fun DealDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
+            }
+
+            item(key = "detail_footer") {
+                YarovoyStudioFooter(language = language)
             }
         }
     }

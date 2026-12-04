@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,9 @@ import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.components.DealFeedCard
+import com.example.ui.components.SocialShareTarget
+import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
 
 @Composable
@@ -44,6 +48,7 @@ fun SavedDealsScreen(
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -58,7 +63,15 @@ fun SavedDealsScreen(
         ) {
             item(key = "saved_header") {
                 Text(
-                    text = PortalText.tr(language, "Gespeicherte Aktionen", "Избранные акции"),
+                    text = PortalText.tr(
+                        language,
+                        uk = "Моя скарбничка шари",
+                        de = "Gespeicherte Aktionen",
+                        en = "Saved Deals",
+                        he = "מבצעים שמורים",
+                        fr = "Offres enregistrées",
+                        ru = "Избранные акции"
+                    ),
                     style = MaterialTheme.typography.headlineMedium
                 )
             }
@@ -85,8 +98,12 @@ fun SavedDealsScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    "Noch keine Favoriten gespeichert",
-                                    "Пока нет сохранённых акций"
+                                    uk = "У скарбничці поки порожньо!",
+                                    de = "Noch keine Favoriten gespeichert",
+                                    en = "No saved deals yet",
+                                    he = "אין מבצעים שמורים עדיין",
+                                    fr = "Aucun favori pour l'instant",
+                                    ru = "Пока нет сохранённых акций"
                                 ),
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center
@@ -95,8 +112,12 @@ fun SavedDealsScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    "Tippe auf das Lesezeichen-Symbol, um spannende Gratisproben oder Gewinnspiele zu merken.",
-                                    "Нажмите на значок закладки на любой карточке, чтобы сохранить её здесь."
+                                    uk = "Натисни на закладку на будь-якій акції, щоб не загубити халяву.",
+                                    de = "Tippe auf das Lesezeichen-Symbol, um spannende Deals zu merken.",
+                                    en = "Tap the bookmark icon on any deal to save it for later.",
+                                    he = "לחץ על סמל הסימנייה כדי לשמור מבצעים לכאן.",
+                                    fr = "Appuyez sur le signet d'une offre pour l'enregistrer ici.",
+                                    ru = "Нажмите на значок закладки на любой карточке, чтобы сохранить её здесь."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -117,13 +138,34 @@ fun SavedDealsScreen(
                             onShowMessage(
                                 PortalText.tr(
                                     language,
-                                    "Code kopiert: $code",
-                                    "Промокод скопирован: $code"
+                                    uk = "Промокод скопійовано: $code",
+                                    de = "Code kopiert: $code",
+                                    en = "Code copied: $code",
+                                    he = "הקוד הועתק: $code",
+                                    fr = "Code copié : $code",
+                                    ru = "Промокод скопирован: $code"
                                 )
+                            )
+                        },
+                        onShareClick = {
+                            shareToSocialTarget(
+                                context = context,
+                                clipboard = clipboard,
+                                target = SocialShareTarget.SYSTEM_CHOOSER,
+                                title = deal.title,
+                                summary = deal.summary,
+                                url = deal.targetUrl,
+                                promoCode = deal.promoCode,
+                                language = language,
+                                onShowMessage = onShowMessage
                             )
                         }
                     )
                 }
+            }
+
+            item(key = "saved_footer") {
+                YarovoyStudioFooter(language = language)
             }
         }
     }

@@ -1,13 +1,50 @@
 package com.example.data.local
 
+import com.example.data.model.AdDurationUnit
+import com.example.data.model.AdOrderEntity
+import com.example.data.model.AdOrderStatus
 import com.example.data.model.AdPlacementEntity
+import com.example.data.model.AdPricingPlanEntity
+import com.example.data.model.AdType
+import com.example.data.model.AdvertiserEntity
+import com.example.data.model.CategoryButtonEntity
+import com.example.data.model.DealBadge
 import com.example.data.model.DealEntity
+import com.example.data.model.GiveawayEntity
+import com.example.data.model.GiveawayEntryEntity
+import com.example.data.model.MenuItemEntity
+import com.example.data.model.PortalLanguage
+import com.example.data.model.SocialChannelEntity
+import com.example.data.model.SubmissionStatus
+import com.example.data.model.UserAccountEntity
+import com.example.data.model.UserSubmissionEntity
+import java.security.SecureRandom
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class YaHalyavaRepository(
     private val dealDao: DealDao,
-    private val adPlacementDao: AdPlacementDao
+    private val adPlacementDao: AdPlacementDao,
+    private val menuDao: MenuDao,
+    private val advertisingDao: AdvertisingDao,
+    private val socialChannelDao: SocialChannelDao,
+    private val userCommunityDao: UserCommunityDao
 ) {
+    companion object {
+        private const val RECOVERY_TTL_MS = 15 * 60 * 1000L
+        private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+        private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
+
+        fun normalizePhone(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return ""
+            val hasPlus = trimmed.startsWith("+")
+            val digits = trimmed.filter { it.isDigit() }
+            if (digits.length < 9 || digits.length > 15) return ""
+            return if (hasPlus) "+$digits" else digits
+        }
+    }
+
     val allDeals: Flow<List<DealEntity>> = dealDao.getAllDeals()
     val publishedDeals: Flow<List<DealEntity>> = dealDao.getPublishedDeals()
     val bookmarkedDeals: Flow<List<DealEntity>> = dealDao.getBookmarkedDeals()
@@ -15,7 +52,38 @@ class YaHalyavaRepository(
     val allAds: Flow<List<AdPlacementEntity>> = adPlacementDao.getAllAds()
     val activeAds: Flow<List<AdPlacementEntity>> = adPlacementDao.getActiveAds()
 
+    val allMenuItems: Flow<List<MenuItemEntity>> = menuDao.getAllMenuItems()
+    val visibleMenuItems: Flow<List<MenuItemEntity>> = menuDao.getVisibleMenuItems()
+
+    val allCategoryButtons: Flow<List<CategoryButtonEntity>> = menuDao.getAllCategoryButtons()
+    val visibleCategoryButtons: Flow<List<CategoryButtonEntity>> = menuDao.getVisibleCategoryButtons()
+
+    val allPricingPlans: Flow<List<AdPricingPlanEntity>> = advertisingDao.getAllPricingPlans()
+    val activePricingPlans: Flow<List<AdPricingPlanEntity>> = advertisingDao.getActivePricingPlans()
+    val allAdOrders: Flow<List<AdOrderEntity>> = advertisingDao.getAllOrders()
+
+    val allSocialChannels: Flow<List<SocialChannelEntity>> = socialChannelDao.getAllChannels()
+    val visibleSocialChannels: Flow<List<SocialChannelEntity>> = socialChannelDao.getVisibleChannels()
+
+    val allUsers: Flow<List<UserAccountEntity>> = userCommunityDao.getAllUsers()
+    val allUserSubmissions: Flow<List<UserSubmissionEntity>> = userCommunityDao.getAllSubmissions()
+    val allGiveaways: Flow<List<GiveawayEntity>> = userCommunityDao.getAllGiveaways()
+    val activeGiveaways: Flow<List<GiveawayEntity>> = userCommunityDao.getActiveGiveaways()
+    val allGiveawayEntries: Flow<List<GiveawayEntryEntity>> = userCommunityDao.getAllEntries()
+
     fun observeDeal(id: Long): Flow<DealEntity?> = dealDao.observeDealById(id)
+
+    fun observeMenuItem(id: Long): Flow<MenuItemEntity?> = menuDao.observeMenuItemById(id)
+
+    fun observeAdvertiser(id: Long): Flow<AdvertiserEntity?> = advertisingDao.observeAdvertiserById(id)
+
+    fun observeOrdersForAdvertiser(advertiserId: Long): Flow<List<AdOrderEntity>> =
+        advertisingDao.getOrdersForAdvertiser(advertiserId)
+
+    fun observeUser(id: Long): Flow<UserAccountEntity?> = userCommunityDao.observeUserById(id)
+
+    fun observeSubmissionsForUser(userId: Long): Flow<List<UserSubmissionEntity>> =
+        userCommunityDao.getSubmissionsForUser(userId)
 
     suspend fun ensureSeeded() {
         if (dealDao.getCount() == 0) {
@@ -23,6 +91,57 @@ class YaHalyavaRepository(
         }
         if (adPlacementDao.getCount() == 0) {
             adPlacementDao.insertAll(SeedDataProvider.initialAds())
+        }
+        if (menuDao.getCategoryButtonCount() == 0) {
+            menuDao.insertCategoryButtons(SeedDataProvider.initialCategoryButtons())
+        }
+        if (menuDao.getMenuCount() == 0) {
+            SeedDataProvider.initialMenusWithSubmenus().forEach { (parent, children) ->
+                val parentId = menuDao.insertMenuItem(parent)
+                if (children.isNotEmpty()) {
+                    menuDao.insertMenuItems(children.map { it.copy(parentId = parentId) })
+                }
+            }
+        }
+        if (advertisingDao.getPricingPlanCount() == 0) {
+            advertisingDao.insertPricingPlans(SeedDataProvider.initialAdPricingPlans())
+        }
+        if (socialChannelDao.getCount() == 0) {
+            socialChannelDao.insertAll(SeedDataProvider.initialSocialChannels())
+        }
+        if (userCommunityDao.getGiveawayCount() == 0) {
+            userCommunityDao.insertGiveaways(SeedDataProvider.initialGiveaways())
+        }
+    }
+
+    suspend fun syncFromYarPrintSite(language: PortalLanguage) {
+        val (syncedDeal, syncedAd) = YarPrintSiteSync.fetchSiteHighlights(language)
+        val existingDeals = dealDao.getAllDeals().first()
+        val existingYarPrintDeal = existingDeals.firstOrNull {
+            it.targetUrl.contains("yarprint.pp.ua", ignoreCase = true)
+        }
+        if (existingYarPrintDeal == null) {
+            dealDao.insertDeal(syncedDeal)
+        } else {
+            dealDao.updateDeal(
+                existingYarPrintDeal.copy(
+                    targetUrl = YarPrintSiteSync.localizedSiteUrl(language)
+                )
+            )
+        }
+
+        val existingAds = adPlacementDao.getAllAds().first()
+        val existingYarPrintAd = existingAds.firstOrNull {
+            it.targetUrl.contains("yarprint.pp.ua", ignoreCase = true)
+        }
+        if (existingYarPrintAd == null) {
+            adPlacementDao.insertAd(syncedAd)
+        } else {
+            adPlacementDao.updateAd(
+                existingYarPrintAd.copy(
+                    targetUrl = YarPrintSiteSync.localizedSiteUrl(language)
+                )
+            )
         }
     }
 
@@ -55,4 +174,623 @@ class YaHalyavaRepository(
     suspend fun deleteAd(id: Long) = adPlacementDao.deleteAdById(id)
 
     suspend fun incrementAdClicks(id: Long) = adPlacementDao.incrementClicks(id)
+
+    suspend fun saveMenuItem(item: MenuItemEntity): Long {
+        return if (item.id == 0L) {
+            menuDao.insertMenuItem(item)
+        } else {
+            menuDao.updateMenuItem(item)
+            item.id
+        }
+    }
+
+    suspend fun deleteMenuItem(id: Long) = menuDao.deleteMenuItemAndChildren(id)
+
+    suspend fun saveCategoryButton(button: CategoryButtonEntity) {
+        menuDao.insertCategoryButton(button)
+    }
+
+    suspend fun deleteCustomCategoryButton(key: String) {
+        menuDao.deleteCustomCategoryButton(key)
+    }
+
+    // Social channels & messengers
+    suspend fun saveSocialChannel(channel: SocialChannelEntity): Long {
+        return if (channel.id == 0L) {
+            socialChannelDao.insertChannel(channel)
+        } else {
+            socialChannelDao.updateChannel(channel)
+            channel.id
+        }
+    }
+
+    suspend fun deleteSocialChannel(id: Long) {
+        socialChannelDao.deleteChannelById(id)
+    }
+
+    // Pricing plans
+    suspend fun savePricingPlan(plan: AdPricingPlanEntity): Long {
+        return if (plan.id == 0L) {
+            advertisingDao.insertPricingPlan(plan)
+        } else {
+            advertisingDao.updatePricingPlan(plan)
+            plan.id
+        }
+    }
+
+    suspend fun deletePricingPlan(id: Long) = advertisingDao.deletePricingPlanById(id)
+
+    // Advertiser registration / login / password recovery
+    suspend fun registerAdvertiser(
+        companyName: String,
+        emailInput: String,
+        password: String
+    ): Result<AdvertiserEntity> {
+        val cleanName = companyName.trim()
+        val cleanEmail = emailInput.trim().lowercase()
+        if (cleanName.isBlank()) {
+            return Result.failure(IllegalArgumentException("EMPTY_COMPANY"))
+        }
+        if (!EMAIL_REGEX.matches(cleanEmail)) {
+            return Result.failure(IllegalArgumentException("INVALID_EMAIL"))
+        }
+        if (password.length < 6) {
+            return Result.failure(IllegalArgumentException("PASSWORD_TOO_SHORT"))
+        }
+        if (advertisingDao.findAdvertiserByEmail(cleanEmail) != null) {
+            return Result.failure(IllegalStateException("EMAIL_EXISTS"))
+        }
+        val salt = PasswordHasher.generateSaltHex()
+        val hash = PasswordHasher.hashPassword(password, salt)
+        val newEntity = AdvertiserEntity(
+            companyName = cleanName,
+            email = cleanEmail,
+            passwordHash = hash,
+            passwordSalt = salt
+        )
+        val id = advertisingDao.insertAdvertiser(newEntity)
+        return Result.success(newEntity.copy(id = id))
+    }
+
+    suspend fun loginAdvertiser(emailInput: String, password: String): Result<AdvertiserEntity> {
+        val cleanEmail = emailInput.trim().lowercase()
+        val existing = advertisingDao.findAdvertiserByEmail(cleanEmail)
+            ?: return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        val valid = PasswordHasher.verifyPassword(password, existing.passwordSalt, existing.passwordHash)
+        return if (valid) {
+            Result.success(existing)
+        } else {
+            Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        }
+    }
+
+    suspend fun initiateAdvertiserRecovery(emailInput: String): Result<String> {
+        val cleanEmail = emailInput.trim().lowercase()
+        val existing = advertisingDao.findAdvertiserByEmail(cleanEmail)
+            ?: return Result.failure(IllegalArgumentException("EMAIL_NOT_FOUND"))
+        val code = PasswordHasher.generateSixDigitCode()
+        val codeHash = PasswordHasher.sha256Hex(code)
+        val expiresAt = System.currentTimeMillis() + RECOVERY_TTL_MS
+        advertisingDao.updateAdvertiser(
+            existing.copy(
+                recoveryCodeHash = codeHash,
+                recoveryExpiresAt = expiresAt
+            )
+        )
+        return Result.success(code)
+    }
+
+    suspend fun completeAdvertiserRecovery(
+        emailInput: String,
+        codeInput: String,
+        newPassword: String
+    ): Result<AdvertiserEntity> {
+        if (newPassword.length < 6) {
+            return Result.failure(IllegalArgumentException("PASSWORD_TOO_SHORT"))
+        }
+        val cleanEmail = emailInput.trim().lowercase()
+        val existing = advertisingDao.findAdvertiserByEmail(cleanEmail)
+            ?: return Result.failure(IllegalArgumentException("EMAIL_NOT_FOUND"))
+        if (existing.recoveryCodeHash.isBlank() || System.currentTimeMillis() > existing.recoveryExpiresAt) {
+            return Result.failure(IllegalStateException("CODE_EXPIRED"))
+        }
+        val providedHash = PasswordHasher.sha256Hex(codeInput.trim())
+        if (!PasswordHasher.constantTimeEquals(providedHash, existing.recoveryCodeHash)) {
+            return Result.failure(IllegalArgumentException("INVALID_CODE"))
+        }
+        val newSalt = PasswordHasher.generateSaltHex()
+        val newHash = PasswordHasher.hashPassword(newPassword, newSalt)
+        val updated = existing.copy(
+            passwordSalt = newSalt,
+            passwordHash = newHash,
+            recoveryCodeHash = "",
+            recoveryExpiresAt = 0L
+        )
+        advertisingDao.updateAdvertiser(updated)
+        return Result.success(updated)
+    }
+
+    // Ad orders
+    suspend fun submitAdOrder(order: AdOrderEntity): Long {
+        return advertisingDao.insertOrder(order)
+    }
+
+    suspend fun updateAdOrder(order: AdOrderEntity) {
+        advertisingDao.updateOrder(order)
+    }
+
+    suspend fun approveAdOrderAndPublish(
+        orderId: Long,
+        editedAd: AdPlacementEntity? = null
+    ): Boolean {
+        val order = advertisingDao.getOrderById(orderId) ?: return false
+        val now = System.currentTimeMillis()
+
+        val adPlacement: AdPlacementEntity
+        val updatedOrder: AdOrderEntity
+
+        if (editedAd != null) {
+            val unit = AdDurationUnit.fromName(editedAd.durationUnit)
+            val parsedDuration = if (unit == AdDurationUnit.UNLIMITED) 0 else editedAd.durationValue.coerceAtLeast(1)
+            val expiresAt = unit.computeExpiresAt(now, parsedDuration)
+            adPlacement = editedAd.copy(
+                id = 0L,
+                isActive = true,
+                durationValue = parsedDuration,
+                durationUnit = unit.name,
+                expiresAtMillis = expiresAt,
+                createdAt = now
+            )
+            updatedOrder = order.copy(
+                slot = editedAd.slot,
+                adTitle = editedAd.title,
+                adTextHeadline = editedAd.textHeadline,
+                adTextBody = editedAd.textBody,
+                targetUrl = editedAd.targetUrl,
+                imageUri = editedAd.imageUri,
+                durationValue = parsedDuration,
+                durationUnit = unit.name,
+                status = AdOrderStatus.APPROVED.name
+            )
+        } else {
+            val unit = AdDurationUnit.fromName(order.durationUnit)
+            val expiresAt = unit.computeExpiresAt(now, order.durationValue)
+            val adType = if (order.imageUri.isNotBlank()) AdType.IMAGE_BANNER.name else AdType.TEXT_AD.name
+            adPlacement = AdPlacementEntity(
+                title = order.adTitle.ifBlank { order.planTitle },
+                adType = adType,
+                slot = order.slot,
+                imageUri = order.imageUri,
+                targetUrl = order.targetUrl,
+                textHeadline = order.adTextHeadline.ifBlank { order.adTitle },
+                textBody = order.adTextBody,
+                textCtaLabel = "Детальніше →",
+                textAccentColor = "UKRAINE",
+                heightDp = 128,
+                isActive = true,
+                durationValue = order.durationValue,
+                durationUnit = unit.name,
+                expiresAtMillis = expiresAt,
+                createdAt = now
+            )
+            updatedOrder = order.copy(status = AdOrderStatus.APPROVED.name)
+        }
+
+        adPlacementDao.insertAd(adPlacement)
+        advertisingDao.updateOrder(updatedOrder)
+        return true
+    }
+
+    suspend fun rejectAdOrder(orderId: Long) {
+        val order = advertisingDao.getOrderById(orderId) ?: return
+        advertisingDao.updateOrder(order.copy(status = AdOrderStatus.REJECTED.name))
+    }
+
+    // ==================== REGULAR USER CABINET, SUBMISSIONS & GIVEAWAYS ====================
+
+    private suspend fun findUserByEmailOrPhone(contactInput: String): UserAccountEntity? {
+        val trimmed = contactInput.trim()
+        if (trimmed.isBlank()) return null
+        return if (trimmed.contains("@")) {
+            userCommunityDao.findUserByEmail(trimmed.lowercase())
+        } else {
+            val normalizedPhone = normalizePhone(trimmed)
+            if (normalizedPhone.isBlank()) return null
+            userCommunityDao.findUserByPhone(normalizedPhone)
+                ?: userCommunityDao.findUserByPhone(normalizedPhone.removePrefix("+"))
+                ?: userCommunityDao.findUserByPhone("+$normalizedPhone")
+        }
+    }
+
+    suspend fun registerUser(
+        fullName: String,
+        emailInput: String,
+        phoneInput: String,
+        password: String,
+        birthdayDayMonth: String,
+        birthYear: String,
+        postalAddress: String,
+        giftPreferences: String,
+        wantsNewDealAlerts: Boolean,
+        invitedByCode: String = ""
+    ): Result<UserAccountEntity> {
+        val cleanName = fullName.trim()
+        if (cleanName.isBlank()) {
+            return Result.failure(IllegalArgumentException("EMPTY_NAME"))
+        }
+        val cleanEmail = emailInput.trim().lowercase()
+        val rawPhone = phoneInput.trim()
+        val normalizedPhone = if (rawPhone.isNotEmpty()) normalizePhone(rawPhone) else ""
+
+        if (cleanEmail.isBlank() && rawPhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("CONTACT_REQUIRED"))
+        }
+        if (cleanEmail.isNotBlank() && !EMAIL_REGEX.matches(cleanEmail)) {
+            return Result.failure(IllegalArgumentException("INVALID_EMAIL"))
+        }
+        if (rawPhone.isNotBlank() && normalizedPhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("INVALID_PHONE"))
+        }
+        if (password.length < 6) {
+            return Result.failure(IllegalArgumentException("PASSWORD_TOO_SHORT"))
+        }
+        if (cleanEmail.isNotBlank() && userCommunityDao.findUserByEmail(cleanEmail) != null) {
+            return Result.failure(IllegalStateException("EMAIL_EXISTS"))
+        }
+        if (normalizedPhone.isNotBlank() && (
+                userCommunityDao.findUserByPhone(normalizedPhone) != null ||
+                    userCommunityDao.findUserByPhone(normalizedPhone.removePrefix("+")) != null ||
+                    userCommunityDao.findUserByPhone("+$normalizedPhone") != null
+                )
+        ) {
+            return Result.failure(IllegalStateException("PHONE_EXISTS"))
+        }
+
+        val cleanReferral = invitedByCode.trim().uppercase()
+        var startingBonus = 25
+        val inviter = if (cleanReferral.isNotBlank()) {
+            userCommunityDao.findUserByInviteCode(cleanReferral)
+        } else null
+        if (inviter != null && inviter.isActive) {
+            startingBonus += 25
+            userCommunityDao.updateUser(
+                inviter.copy(
+                    bonusPoints = inviter.bonusPoints + 30,
+                    invitedFriendsCount = inviter.invitedFriendsCount + 1
+                )
+            )
+        }
+
+        val salt = PasswordHasher.generateSaltHex()
+        val hash = PasswordHasher.hashPassword(password, salt)
+        val generatedInvite = "YH-${(1000 + SecureRandom().nextInt(9000))}"
+        val user = UserAccountEntity(
+            fullName = cleanName,
+            email = cleanEmail,
+            phone = normalizedPhone,
+            birthdayDayMonth = birthdayDayMonth.trim(),
+            birthYear = birthYear.trim(),
+            postalAddress = postalAddress.trim(),
+            giftPreferences = giftPreferences.trim(),
+            wantsNewDealAlerts = wantsNewDealAlerts,
+            isActive = true,
+            bonusPoints = startingBonus,
+            checkInStreak = 1,
+            lastCheckInDayEpoch = System.currentTimeMillis() / MILLIS_PER_DAY,
+            inviteCode = generatedInvite,
+            passwordHash = hash,
+            passwordSalt = salt
+        )
+        val newId = userCommunityDao.insertUser(user)
+        return Result.success(user.copy(id = newId))
+    }
+
+    suspend fun loginUser(contactInput: String, password: String): Result<UserAccountEntity> {
+        val existing = findUserByEmailOrPhone(contactInput)
+            ?: return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        if (!existing.isActive) {
+            return Result.failure(IllegalStateException("ACCOUNT_DISABLED"))
+        }
+        val valid = PasswordHasher.verifyPassword(password, existing.passwordSalt, existing.passwordHash)
+        return if (valid) {
+            Result.success(existing)
+        } else {
+            Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        }
+    }
+
+    suspend fun initiateUserRecovery(contactInput: String): Result<Pair<String, String>> {
+        val existing = findUserByEmailOrPhone(contactInput)
+            ?: return Result.failure(IllegalArgumentException("CONTACT_NOT_FOUND"))
+        if (!existing.isActive) {
+            return Result.failure(IllegalStateException("ACCOUNT_DISABLED"))
+        }
+        val code = PasswordHasher.generateSixDigitCode()
+        val codeHash = PasswordHasher.sha256Hex(code)
+        val expiresAt = System.currentTimeMillis() + RECOVERY_TTL_MS
+        userCommunityDao.updateUser(
+            existing.copy(
+                recoveryCodeHash = codeHash,
+                recoveryExpiresAt = expiresAt
+            )
+        )
+        val displayTarget = existing.email.ifBlank { existing.phone }
+        return Result.success(displayTarget to code)
+    }
+
+    suspend fun completeUserRecovery(
+        contactInput: String,
+        codeInput: String,
+        newPassword: String
+    ): Result<UserAccountEntity> {
+        if (newPassword.length < 6) {
+            return Result.failure(IllegalArgumentException("PASSWORD_TOO_SHORT"))
+        }
+        val existing = findUserByEmailOrPhone(contactInput)
+            ?: return Result.failure(IllegalArgumentException("CONTACT_NOT_FOUND"))
+        if (!existing.isActive) {
+            return Result.failure(IllegalStateException("ACCOUNT_DISABLED"))
+        }
+        if (existing.recoveryCodeHash.isBlank() || System.currentTimeMillis() > existing.recoveryExpiresAt) {
+            return Result.failure(IllegalStateException("CODE_EXPIRED"))
+        }
+        val providedHash = PasswordHasher.sha256Hex(codeInput.trim())
+        if (!PasswordHasher.constantTimeEquals(providedHash, existing.recoveryCodeHash)) {
+            return Result.failure(IllegalArgumentException("INVALID_CODE"))
+        }
+        val newSalt = PasswordHasher.generateSaltHex()
+        val newHash = PasswordHasher.hashPassword(newPassword, newSalt)
+        val updated = existing.copy(
+            passwordSalt = newSalt,
+            passwordHash = newHash,
+            recoveryCodeHash = "",
+            recoveryExpiresAt = 0L
+        )
+        userCommunityDao.updateUser(updated)
+        return Result.success(updated)
+    }
+
+    suspend fun updateUserProfileBySelf(
+        userId: Long,
+        fullName: String,
+        emailInput: String,
+        phoneInput: String,
+        birthdayDayMonth: String,
+        birthYear: String,
+        postalAddress: String,
+        giftPreferences: String,
+        wantsNewDealAlerts: Boolean
+    ): Result<UserAccountEntity> {
+        val current = userCommunityDao.getUserById(userId)
+            ?: return Result.failure(IllegalStateException("USER_NOT_FOUND"))
+        val cleanName = fullName.trim()
+        if (cleanName.isBlank()) {
+            return Result.failure(IllegalArgumentException("EMPTY_NAME"))
+        }
+        val cleanEmail = emailInput.trim().lowercase()
+        val rawPhone = phoneInput.trim()
+        val normalizedPhone = if (rawPhone.isNotEmpty()) normalizePhone(rawPhone) else ""
+        if (cleanEmail.isBlank() && rawPhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("CONTACT_REQUIRED"))
+        }
+        if (cleanEmail.isNotBlank() && !EMAIL_REGEX.matches(cleanEmail)) {
+            return Result.failure(IllegalArgumentException("INVALID_EMAIL"))
+        }
+        if (rawPhone.isNotBlank() && normalizedPhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("INVALID_PHONE"))
+        }
+        if (cleanEmail.isNotBlank()) {
+            val emailOwner = userCommunityDao.findUserByEmail(cleanEmail)
+            if (emailOwner != null && emailOwner.id != userId) {
+                return Result.failure(IllegalStateException("EMAIL_EXISTS"))
+            }
+        }
+        if (normalizedPhone.isNotBlank()) {
+            val phoneOwner = userCommunityDao.findUserByPhone(normalizedPhone)
+                ?: userCommunityDao.findUserByPhone(normalizedPhone.removePrefix("+"))
+            if (phoneOwner != null && phoneOwner.id != userId) {
+                return Result.failure(IllegalStateException("PHONE_EXISTS"))
+            }
+        }
+        val updated = current.copy(
+            fullName = cleanName,
+            email = cleanEmail,
+            phone = normalizedPhone,
+            birthdayDayMonth = birthdayDayMonth.trim(),
+            birthYear = birthYear.trim(),
+            postalAddress = postalAddress.trim(),
+            giftPreferences = giftPreferences.trim(),
+            wantsNewDealAlerts = wantsNewDealAlerts
+        )
+        userCommunityDao.updateUser(updated)
+        return Result.success(updated)
+    }
+
+    suspend fun claimDailyUserCheckIn(userId: Long): Result<Int> {
+        val user = userCommunityDao.getUserById(userId)
+            ?: return Result.failure(IllegalStateException("USER_NOT_FOUND"))
+        val todayEpoch = System.currentTimeMillis() / MILLIS_PER_DAY
+        if (user.lastCheckInDayEpoch >= todayEpoch) {
+            return Result.failure(IllegalStateException("ALREADY_CHECKED_IN"))
+        }
+        val newStreak = if (user.lastCheckInDayEpoch == todayEpoch - 1L) user.checkInStreak + 1 else 1
+        val reward = 15 + (newStreak.coerceAtMost(7) * 2)
+        userCommunityDao.updateUser(
+            user.copy(
+                bonusPoints = user.bonusPoints + reward,
+                checkInStreak = newStreak,
+                lastCheckInDayEpoch = todayEpoch
+            )
+        )
+        return Result.success(reward)
+    }
+
+    suspend fun recordUserShareInviteReward(userId: Long) {
+        val user = userCommunityDao.getUserById(userId) ?: return
+        userCommunityDao.updateUser(
+            user.copy(
+                bonusPoints = user.bonusPoints + 10,
+                invitedFriendsCount = user.invitedFriendsCount + 1
+            )
+        )
+    }
+
+    suspend fun adminUpdateUser(user: UserAccountEntity) {
+        userCommunityDao.updateUser(user)
+    }
+
+    suspend fun adminDeleteUser(userId: Long) {
+        userCommunityDao.deleteSubmissionsForUser(userId)
+        userCommunityDao.deleteEntriesForUser(userId)
+        userCommunityDao.deleteUserById(userId)
+    }
+
+    // User Submissions & Admin Moderation
+    suspend fun saveUserSubmission(submission: UserSubmissionEntity): Long {
+        return if (submission.id == 0L) {
+            userCommunityDao.insertSubmission(submission)
+        } else {
+            userCommunityDao.updateSubmission(submission)
+            submission.id
+        }
+    }
+
+    suspend fun deleteUserSubmission(id: Long) {
+        userCommunityDao.deleteSubmissionById(id)
+    }
+
+    suspend fun approveAndPublishSubmission(
+        editedSubmission: UserSubmissionEntity
+    ): Long {
+        val existingDealId = editedSubmission.publishedDealId
+        val deal = DealEntity(
+            id = existingDealId ?: 0L,
+            title = editedSubmission.title.trim(),
+            summary = editedSubmission.summary.trim(),
+            description = editedSubmission.description.ifBlank { editedSubmission.summary }.trim(),
+            category = editedSubmission.category,
+            badge = DealBadge.NEU.name,
+            brandName = editedSubmission.brandName.ifBlank { editedSubmission.authorName }.trim(),
+            imageUri = editedSubmission.imageUri.trim(),
+            promoCode = editedSubmission.promoCode.trim(),
+            targetUrl = editedSubmission.targetUrl.trim(),
+            isFeatured = false,
+            isPublished = editedSubmission.isEnabled
+        )
+        val savedDealId = if (deal.id == 0L) {
+            dealDao.insertDeal(deal)
+        } else {
+            dealDao.updateDeal(deal)
+            deal.id
+        }
+        val wasAlreadyApproved = SubmissionStatus.fromName(editedSubmission.status) == SubmissionStatus.APPROVED && existingDealId != null
+        val finalSubmission = editedSubmission.copy(
+            status = SubmissionStatus.APPROVED.name,
+            publishedDealId = savedDealId
+        )
+        userCommunityDao.updateSubmission(finalSubmission)
+
+        if (!wasAlreadyApproved) {
+            val author = userCommunityDao.getUserById(editedSubmission.userId)
+            if (author != null) {
+                userCommunityDao.updateUser(author.copy(bonusPoints = author.bonusPoints + 50))
+            }
+        }
+        return savedDealId
+    }
+
+    suspend fun rejectUserSubmission(submission: UserSubmissionEntity) {
+        userCommunityDao.updateSubmission(
+            submission.copy(
+                status = SubmissionStatus.REJECTED.name,
+                isEnabled = false
+            )
+        )
+        val linkedDealId = submission.publishedDealId
+        if (linkedDealId != null) {
+            dealDao.deleteDealById(linkedDealId)
+        }
+    }
+
+    suspend fun toggleSubmissionEnabled(submission: UserSubmissionEntity, enabled: Boolean) {
+        userCommunityDao.updateSubmission(submission.copy(isEnabled = enabled))
+        val linkedDealId = submission.publishedDealId ?: return
+        val existingDeal = dealDao.observeDealById(linkedDealId).first() ?: return
+        dealDao.updateDeal(existingDeal.copy(isPublished = enabled))
+    }
+
+    // Giveaways
+    suspend fun saveGiveaway(giveaway: GiveawayEntity): Long {
+        return if (giveaway.id == 0L) {
+            userCommunityDao.insertGiveaway(giveaway)
+        } else {
+            userCommunityDao.updateGiveaway(giveaway)
+            giveaway.id
+        }
+    }
+
+    suspend fun deleteGiveaway(id: Long) {
+        userCommunityDao.deleteEntriesForGiveaway(id)
+        userCommunityDao.deleteGiveawayById(id)
+    }
+
+    suspend fun joinGiveaway(giveawayId: Long, user: UserAccountEntity): Result<Unit> {
+        val giveaway = userCommunityDao.getGiveawayById(giveawayId)
+            ?: return Result.failure(IllegalStateException("GIVEAWAY_NOT_FOUND"))
+        if (!giveaway.isActive) {
+            return Result.failure(IllegalStateException("GIVEAWAY_INACTIVE"))
+        }
+        if (user.bonusPoints < giveaway.minPointsRequired) {
+            return Result.failure(IllegalStateException("NOT_ENOUGH_POINTS"))
+        }
+        if (userCommunityDao.findEntry(giveawayId, user.id) != null) {
+            return Result.failure(IllegalStateException("ALREADY_ENTERED"))
+        }
+        val contactSummary = listOfNotNull(
+            user.phone.takeIf { it.isNotBlank() },
+            user.email.takeIf { it.isNotBlank() }
+        ).joinToString(" • ")
+        userCommunityDao.insertEntry(
+            GiveawayEntryEntity(
+                giveawayId = giveawayId,
+                userId = user.id,
+                userName = user.fullName,
+                contactInfo = contactSummary,
+                postalAddress = user.postalAddress
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun drawRandomGiveawayWinner(giveawayId: Long): Result<GiveawayEntity> {
+        val giveaway = userCommunityDao.getGiveawayById(giveawayId)
+            ?: return Result.failure(IllegalStateException("GIVEAWAY_NOT_FOUND"))
+        val entries = userCommunityDao.getEntriesForGiveaway(giveawayId)
+        val activeUsers = userCommunityDao.getAllUsers().first().associateBy { it.id }
+        val eligibleEntries = entries.filter { entry ->
+            activeUsers[entry.userId]?.isActive != false
+        }
+        if (eligibleEntries.isEmpty()) {
+            return Result.failure(IllegalStateException("NO_PARTICIPANTS"))
+        }
+        val picked = eligibleEntries[SecureRandom().nextInt(eligibleEntries.size)]
+        val winnerUser = activeUsers[picked.userId]
+        val bdayInfo = listOfNotNull(
+            winnerUser?.birthdayDayMonth?.takeIf { it.isNotBlank() },
+            winnerUser?.birthYear?.takeIf { it.isNotBlank() }
+        ).joinToString(".")
+        val contactDetail = buildString {
+            append(picked.contactInfo)
+            if (bdayInfo.isNotBlank()) append(" | ДН: $bdayInfo")
+            val addr = winnerUser?.postalAddress ?: picked.postalAddress
+            if (addr.isNotBlank()) append(" | Адреса: $addr")
+        }
+        val updated = giveaway.copy(
+            winnerUserId = picked.userId,
+            winnerName = picked.userName,
+            winnerContactSummary = contactDetail
+        )
+        userCommunityDao.updateGiveaway(updated)
+        return Result.success(updated)
+    }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import com.example.data.model.AdType
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.theme.AmberGold
+import com.example.ui.theme.CoralDark
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
@@ -74,13 +76,19 @@ fun AdPlacementBlock(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = PortalText.tr(language, "ANZEIGE • WERBUNG", "РЕКЛАМА • СПОНСОР"),
+                    text = PortalText.tr(
+                        language,
+                        uk = "РЕКЛАМА • СПОНСОР",
+                        de = "ANZEIGE • WERBUNG",
+                        en = "AD • SPONSORED",
+                        he = "פרסומת • ממומן",
+                        fr = "PUBLICITÉ • SPONSOR",
+                        ru = "РЕКЛАМА • СПОНСОР"
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if ((adType == AdType.IMAGE_BANNER && ad.targetUrl.isNotBlank()) ||
-                    adType == AdType.HTML_CODE
-                ) {
+                if (ad.targetUrl.isNotBlank() || adType == AdType.HTML_CODE) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = stringResource(R.string.cd_ad_banner),
@@ -90,41 +98,179 @@ fun AdPlacementBlock(
                 }
             }
 
-            if (adType == AdType.IMAGE_BANNER) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(clampedHeight)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            onAdClicked(ad)
-                            if (ad.targetUrl.isNotBlank()) {
-                                openExternalUrlSafely(context, ad.targetUrl)
-                            }
-                        }
-                ) {
-                    DealMediaImage(
-                        imageUri = ad.imageUri,
-                        contentDescription = ad.title.ifBlank { stringResource(R.string.cd_ad_banner) },
+            when (adType) {
+                AdType.IMAGE_BANNER -> {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(clampedHeight),
-                        contentScale = ContentScale.Crop
+                            .height(clampedHeight)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onAdClicked(ad)
+                                if (ad.targetUrl.isNotBlank()) {
+                                    openExternalUrlSafely(context, ad.targetUrl)
+                                }
+                            }
+                    ) {
+                        DealMediaImage(
+                            imageUri = ad.imageUri,
+                            contentDescription = ad.title.ifBlank { stringResource(R.string.cd_ad_banner) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(clampedHeight),
+                            contentScale = ContentScale.Crop
+                        )
+                        YaHalyavaWatermarkBadge(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(8.dp)
+                        )
+                    }
+                }
+
+                AdType.TEXT_AD -> {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        TextAdBannerView(
+                            headline = ad.textHeadline.ifBlank { ad.title },
+                            body = ad.textBody,
+                            ctaLabel = ad.textCtaLabel,
+                            accentKey = ad.textAccentColor,
+                            targetUrl = ad.targetUrl,
+                            language = language,
+                            onClick = {
+                                onAdClicked(ad)
+                                if (ad.targetUrl.isNotBlank()) {
+                                    openExternalUrlSafely(context, ad.targetUrl)
+                                }
+                            }
+                        )
+                        YaHalyavaWatermarkBadge(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                        )
+                    }
+                }
+
+                AdType.HTML_CODE -> {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        HtmlAdBannerView(
+                            htmlSnippet = ad.htmlCode,
+                            heightDp = ad.heightDp.coerceIn(72, 340),
+                            language = language,
+                            onLinkClicked = { url ->
+                                onAdClicked(ad)
+                                openExternalUrlSafely(context, url)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                        YaHalyavaWatermarkBadge(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TextAdBannerView(
+    headline: String,
+    body: String,
+    ctaLabel: String,
+    accentKey: String,
+    targetUrl: String,
+    language: PortalLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val gradient = when (accentKey.uppercase()) {
+        "EMERALD" -> listOf(EmeraldSecondary, Color(0xFF004D40))
+        "GOLD" -> listOf(Color(0xFF795500), Color(0xFFB26A00))
+        "UKRAINE" -> listOf(UkraineBlue, Color(0xFF003B7E))
+        else -> listOf(CoralPrimary, CoralDark)
+    }
+    val ctaBg = if (accentKey.uppercase() == "UKRAINE") UkraineGold else AmberGold
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(gradient))
+            .clickable(enabled = targetUrl.isNotBlank(), onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Campaign,
+                        contentDescription = null,
+                        tint = ctaBg,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "ТЕКСТОВА РЕКЛАМА",
+                            de = "TEXT-ANZEIGE",
+                            en = "SPONSORED TEXT",
+                            he = "מודעת טקסט",
+                            fr = "ANNONCE TEXTE",
+                            ru = "ТЕКСТОВАЯ РЕКЛАМА"
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ctaBg
                     )
                 }
-            } else {
-                HtmlAdBannerView(
-                    htmlSnippet = ad.htmlCode,
-                    heightDp = ad.heightDp.coerceIn(72, 340),
-                    language = language,
-                    onLinkClicked = { url ->
-                        onAdClicked(ad)
-                        openExternalUrlSafely(context, url)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (body.isNotBlank()) {
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (ctaLabel.isNotBlank() || targetUrl.isNotBlank()) {
+                Spacer(modifier = Modifier.width(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ctaBg
+                ) {
+                    Text(
+                        text = ctaLabel.ifBlank {
+                            PortalText.tr(language, "Детальніше →", "Öffnen →", "Open →", "פתח ←", "Ouvrir →", "Открыть →")
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF1A1C1E),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
+                }
             }
         }
     }
@@ -225,7 +371,15 @@ fun HtmlAdBannerView(
                 }
 
                 val headline = contentLines.getOrNull(0)
-                    ?: PortalText.tr(language, "Partner-Angebot", "Партнёрское предложение")
+                    ?: PortalText.tr(
+                        language,
+                        uk = "Партнерська пропозиція",
+                        de = "Partner-Angebot",
+                        en = "Partner Offer",
+                        he = "הצעת שותפים",
+                        fr = "Offre partenaire",
+                        ru = "Партнёрское предложение"
+                    )
                 val subtitle = contentLines.getOrNull(1)
 
                 Text(
@@ -250,7 +404,7 @@ fun HtmlAdBannerView(
 
             val buttonLabel = parsed.ctaText
                 ?: if (targetUrl.isNotBlank()) {
-                    PortalText.tr(language, "Öffnen →", "Открыть →")
+                    PortalText.tr(language, "Відкрити →", "Öffnen →", "Open →", "פתח ←", "Ouvrir →", "Открыть →")
                 } else {
                     null
                 }

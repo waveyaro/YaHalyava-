@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,28 +17,41 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.MoreTime
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -54,37 +68,112 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.model.AdCurrency
+import com.example.data.model.AdDurationUnit
+import com.example.data.model.AdOrderEntity
+import com.example.data.model.AdOrderStatus
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
+import com.example.data.model.AdPricingPlanEntity
 import com.example.data.model.AdType
+import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
+import com.example.data.model.GiveawayEntity
+import com.example.data.model.GiveawayEntryEntity
+import com.example.data.model.HOLIDAY_MODE_AUTO
+import com.example.data.model.HolidayTheme
+import com.example.data.model.MenuActionType
+import com.example.data.model.MenuIconKey
+import com.example.data.model.MenuItemEntity
 import com.example.data.model.PortalLanguage
+import com.example.data.model.SocialChannelEntity
+import com.example.data.model.SocialChannelType
+import com.example.data.model.SocialPlatformKey
+import com.example.data.model.ThemeMode
+import com.example.data.model.UserAccountEntity
+import com.example.data.model.UserSubmissionEntity
+import com.example.data.model.detectCalendarHoliday
 import com.example.ui.PortalText
+import com.example.ui.components.CustomIconOrEmoji
 import com.example.ui.components.YaHalyavaLogo
+import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.formatAdRemainingLabel
+import com.example.ui.components.socialPlatformStyle
+import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
 @Composable
 fun AdminDashboardScreen(
     language: PortalLanguage,
+    themeMode: ThemeMode,
     adminEmail: String,
+    sessionRemainingSeconds: Int?,
+    defaultSessionMinutes: Int,
+    humorAutoRotate: Boolean,
+    humorIntervalSeconds: Int,
     deals: List<DealEntity>,
     ads: List<AdPlacementEntity>,
+    pricingPlans: List<AdPricingPlanEntity>,
+    adOrders: List<AdOrderEntity>,
+    menuItems: List<MenuItemEntity>,
+    categoryButtons: List<CategoryButtonEntity>,
+    socialChannels: List<SocialChannelEntity>,
     onBackToPortal: () -> Unit,
     onLogout: () -> Unit,
+    onExtendSession: (Int) -> Unit,
+    onSetSessionUnlimited: () -> Unit,
+    onSetDefaultSessionDuration: (Int) -> Unit,
+    onSetHumorAutoRotate: (Boolean) -> Unit,
+    onSetHumorIntervalSeconds: (Int) -> Unit,
+    onSyncYarPrint: () -> Unit,
     onSetLanguage: (PortalLanguage) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
     onSaveDeal: (DealEntity) -> Unit,
     onDeleteDeal: (Long) -> Unit,
     onSaveAd: (AdPlacementEntity) -> Unit,
     onDeleteAd: (Long) -> Unit,
+    onSavePricingPlan: (AdPricingPlanEntity) -> Unit,
+    onDeletePricingPlan: (Long) -> Unit,
+    onApproveAdOrder: (Long) -> Unit,
+    onUpdateAdOrder: (AdOrderEntity) -> Unit,
+    onApproveEditedAdOrder: (Long, AdPlacementEntity) -> Unit,
+    onRejectAdOrder: (Long) -> Unit,
+    onSaveMenuItem: (MenuItemEntity) -> Unit,
+    onDeleteMenuItem: (Long) -> Unit,
+    onSaveCategoryButton: (CategoryButtonEntity) -> Unit,
+    onDeleteCustomCategoryButton: (String) -> Unit,
+    onSaveSocialChannel: (SocialChannelEntity) -> Unit,
+    onDeleteSocialChannel: (Long) -> Unit,
     onChangePassword: (String, String, (Boolean, String?) -> Unit) -> Unit,
     onUpdateEmail: (String, (Boolean, String?) -> Unit) -> Unit,
     onShowMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    holidayEffectsEnabled: Boolean = true,
+    holidayOverrideMode: String = HOLIDAY_MODE_AUTO,
+    activeHoliday: HolidayTheme = HolidayTheme.NONE,
+    onSaveHolidaySettings: (Boolean, String) -> Unit = { _, _ -> },
+    users: List<UserAccountEntity> = emptyList(),
+    userSubmissions: List<UserSubmissionEntity> = emptyList(),
+    giveaways: List<GiveawayEntity> = emptyList(),
+    giveawayEntries: List<GiveawayEntryEntity> = emptyList(),
+    onAdminSaveUser: (UserAccountEntity) -> Unit = {},
+    onAdminToggleUserActive: (UserAccountEntity, Boolean) -> Unit = { _, _ -> },
+    onAdminDeleteUser: (Long) -> Unit = {},
+    onAdminApproveSubmission: (UserSubmissionEntity) -> Unit = {},
+    onAdminRejectSubmission: (UserSubmissionEntity) -> Unit = {},
+    onAdminToggleSubmissionEnabled: (UserSubmissionEntity, Boolean) -> Unit = { _, _ -> },
+    onAdminDeleteSubmission: (Long) -> Unit = {},
+    onAdminSaveGiveaway: (GiveawayEntity) -> Unit = {},
+    onAdminDeleteGiveaway: (Long) -> Unit = {},
+    onAdminDrawWinner: (Long) -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -93,12 +182,36 @@ fun AdminDashboardScreen(
     var editingAd by remember { mutableStateOf<AdPlacementEntity?>(null) }
     var showAdDialog by remember { mutableStateOf(false) }
 
+    var editingPlan by remember { mutableStateOf<AdPricingPlanEntity?>(null) }
+    var showPlanDialog by remember { mutableStateOf(false) }
+
+    var editingOrder by remember { mutableStateOf<AdOrderEntity?>(null) }
+    var startOrderInPreview by remember { mutableStateOf(false) }
+
+    var editingMenuItem by remember { mutableStateOf<MenuItemEntity?>(null) }
+    var presetMenuParentId by remember { mutableStateOf<Long?>(null) }
+    var showMenuDialog by remember { mutableStateOf(false) }
+    var previewingMenuItem by remember { mutableStateOf<MenuItemEntity?>(null) }
+
+    var editingCategoryButton by remember { mutableStateOf<CategoryButtonEntity?>(null) }
+    var showCategoryDialog by remember { mutableStateOf(false) }
+
+    var editingSocialChannel by remember { mutableStateOf<SocialChannelEntity?>(null) }
+    var showSocialDialog by remember { mutableStateOf(false) }
+
     var deletingDeal by remember { mutableStateOf<DealEntity?>(null) }
     var deletingAd by remember { mutableStateOf<AdPlacementEntity?>(null) }
+    var deletingPlan by remember { mutableStateOf<AdPricingPlanEntity?>(null) }
+    var deletingMenuItem by remember { mutableStateOf<MenuItemEntity?>(null) }
+    var deletingCategoryButton by remember { mutableStateOf<CategoryButtonEntity?>(null) }
+    var deletingSocialChannel by remember { mutableStateOf<SocialChannelEntity?>(null) }
 
     var newEmailInput by remember(adminEmail) { mutableStateOf(adminEmail) }
     var currentPassInput by remember { mutableStateOf("") }
     var newPassInput by remember { mutableStateOf("") }
+
+    var draftHolidayEnabled by remember(holidayEffectsEnabled) { mutableStateOf(holidayEffectsEnabled) }
+    var draftHolidayMode by remember(holidayOverrideMode) { mutableStateOf(holidayOverrideMode) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -128,12 +241,16 @@ fun AdminDashboardScreen(
                             contentDescription = stringResource(R.string.cd_back)
                         )
                     }
-                    YaHalyavaLogo(showTagline = false)
+                    YaHalyavaLogo(showTagline = false, language = language)
                 }
 
-                OutlinedButton(
+                Button(
                     onClick = onLogout,
                     shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    ),
                     modifier = Modifier.testTag("admin_logout_button")
                 ) {
                     Icon(
@@ -142,58 +259,181 @@ fun AdminDashboardScreen(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(PortalText.tr(language, "Abmelden", "Выйти"))
+                    Text(
+                        PortalText.tr(
+                            language,
+                            uk = "Вийти з адмінки",
+                            de = "Abmelden",
+                            en = "Exit Admin",
+                            he = "יציאה",
+                            fr = "Quitter",
+                            ru = "Выйти из панели"
+                        )
+                    )
+                }
+            }
+
+            // Session timer & Add Time controls
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (sessionRemainingSeconds == null) Icons.Rounded.AllInclusive else Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = EmeraldSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val timeText = if (sessionRemainingSeconds == null) {
+                            PortalText.tr(language, "Сесія: ∞", "Sitzung: ∞", "Session: ∞", "זמן: ∞", "Session : ∞", "Сессия: ∞")
+                        } else {
+                            val mins = sessionRemainingSeconds / 60
+                            val secs = sessionRemainingSeconds % 60
+                            "%02d:%02d".format(mins, secs)
+                        }
+                        Text(
+                            text = timeText,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.testTag("admin_session_timer_text")
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onExtendSession(5)
+                                onShowMessage(
+                                    PortalText.tr(language, "+5 хв додано", "+5 Min. hinzugefügt", "+5 min added", "נוספו 5 דקות", "+5 min ajoutées", "Добавлено +5 мин")
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("admin_add_5m_button")
+                        ) {
+                            Icon(Icons.Rounded.MoreTime, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text("+5m", style = MaterialTheme.typography.labelMedium)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onExtendSession(15)
+                                onShowMessage(
+                                    PortalText.tr(language, "+15 хв додано", "+15 Min. hinzugefügt", "+15 min added", "נוספו 15 דקות", "+15 min ajoutées", "Добавлено +15 мин")
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("admin_add_15m_button")
+                        ) {
+                            Text("+15m", style = MaterialTheme.typography.labelMedium)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onSetSessionUnlimited()
+                                onShowMessage(
+                                    PortalText.tr(language, "Таймер вимкнено (∞)", "Kein Zeitlimit (∞)", "Unlimited session", "ללא הגבלת זמן", "Illimité", "Без таймера (∞)")
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("admin_unlimited_time_button")
+                        ) {
+                            Text("∞", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatChipCard(
-                    title = PortalText.tr(language, "Aktionen", "Акции"),
+                    title = PortalText.tr(language, "Акції", "Aktionen", "Deals", "מבצעים", "Offres", "Акции"),
                     value = "${deals.size}",
                     accent = CoralPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 StatChipCard(
-                    title = PortalText.tr(language, "Werbung", "Реклама"),
+                    title = PortalText.tr(language, "Реклама", "Werbung", "Ads", "פרסומות", "Pubs", "Реклама"),
                     value = "${ads.size}",
                     accent = EmeraldSecondary,
                     modifier = Modifier.weight(1f)
                 )
                 StatChipCard(
-                    title = PortalText.tr(language, "Aufrufe", "Просмотры"),
+                    title = PortalText.tr(language, "Перегляди", "Aufrufe", "Views", "צפיות", "Vues", "Просмотры"),
                     value = "${deals.sumOf { it.viewsCount }}",
                     accent = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            TabRow(
+            ScrollableTabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.background
+                containerColor = MaterialTheme.colorScheme.background,
+                edgePadding = 8.dp
             ) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text(PortalText.tr(language, "Materialien", "Материалы")) },
+                    text = { Text(PortalText.tr(language, "Матеріали", "Materialien", "Deals", "מבצעים", "Offres", "Материалы")) },
                     icon = { Icon(Icons.Rounded.LocalOffer, contentDescription = null) },
                     modifier = Modifier.testTag("admin_tab_deals")
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text(PortalText.tr(language, "Werbung", "Реклама")) },
+                    text = { Text(PortalText.tr(language, "Реклама", "Werbung", "Ads", "פרסום", "Pubs", "Реклама")) },
                     icon = { Icon(Icons.Rounded.Campaign, contentDescription = null) },
                     modifier = Modifier.testTag("admin_tab_ads")
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text(PortalText.tr(language, "Konto", "Настройки")) },
+                    text = { Text(PortalText.tr(language, "Меню", "Menü", "Menu", "תפריט", "Menu", "Меню")) },
+                    icon = { Icon(Icons.Rounded.Menu, contentDescription = null) },
+                    modifier = Modifier.testTag("admin_tab_menu")
+                )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    text = { Text(PortalText.tr(language, "Соцмережі", "Socials", "Socials", "רשתות", "Réseaux", "Соцсети")) },
+                    icon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                    modifier = Modifier.testTag("admin_tab_social")
+                )
+                Tab(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    text = { Text("${PortalText.tr(language, "Користувачі", "Nutzer", "Users", "משתמשים", "Membres", "Люди")} (${users.size})") },
+                    icon = { Icon(Icons.Rounded.Group, contentDescription = null) },
+                    modifier = Modifier.testTag("admin_tab_users")
+                )
+                Tab(
+                    selected = selectedTab == 5,
+                    onClick = { selectedTab = 5 },
+                    text = { Text(PortalText.tr(language, "Налаштування", "Konto", "Settings", "הגדרות", "Paramètres", "Настройки")) },
                     icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
                     modifier = Modifier.testTag("admin_tab_settings")
                 )
@@ -206,24 +446,63 @@ fun AdminDashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item(key = "add_deal_cta") {
-                            Button(
-                                onClick = {
-                                    editingDeal = null
-                                    showDealDialog = true
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("add_deal_button")
-                            ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = PortalText.tr(language, "Neues Material hinzufügen", "Добавить материал / акцию"),
-                                    color = Color.White
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        editingDeal = null
+                                        showDealDialog = true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("add_deal_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Додати матеріал / акцію",
+                                            de = "Neues Material hinzufügen",
+                                            en = "Add New Deal",
+                                            he = "הוסף מבצע חדש",
+                                            fr = "Ajouter une offre",
+                                            ru = "Добавить материал / акцию"
+                                        ),
+                                        color = Color.White
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = onSyncYarPrint,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .testTag("sync_yarprint_button")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Оновити інфо з yarprint.pp.ua (лого YaHalyava)",
+                                            de = "Infos von yarprint.pp.ua synchronisieren",
+                                            en = "Sync yarprint.pp.ua (YaHalyava logo)",
+                                            he = "סנכרן מידע מ-yarprint.pp.ua",
+                                            fr = "Synchroniser yarprint.pp.ua",
+                                            ru = "Синхронизировать с yarprint.pp.ua (лого YaHalyava)"
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 
@@ -238,6 +517,10 @@ fun AdminDashboardScreen(
                                 },
                                 onDelete = { deletingDeal = deal }
                             )
+                        }
+
+                        item(key = "admin_deals_footer") {
+                            YarovoyStudioFooter(language = language)
                         }
                     }
                 }
@@ -265,8 +548,12 @@ fun AdminDashboardScreen(
                                 Text(
                                     text = PortalText.tr(
                                         language,
-                                        "Bild- oder HTML-Werbung hinzufügen",
-                                        "Добавить баннер (картинка / HTML-код)"
+                                        uk = "Додати рекламу (Фото / Текст / HTML)",
+                                        de = "Werbung hinzufügen (Bild / Text / HTML)",
+                                        en = "Add Ad (Image / Text / HTML)",
+                                        he = "הוסף פרסומת (תמונה / טקסט / HTML)",
+                                        fr = "Ajouter une pub (Image / Texte / HTML)",
+                                        ru = "Добавить рекламу (Фото / Текст / HTML)"
                                     ),
                                     color = Color.White
                                 )
@@ -285,14 +572,547 @@ fun AdminDashboardScreen(
                                 onDelete = { deletingAd = ad }
                             )
                         }
+
+                        item(key = "pricing_section_header") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Розцінки (₴ / € / $ / ₿)",
+                                        de = "Werbe-Preise (₴ / € / $ / ₿)",
+                                        en = "Ad Pricing Plans (₴ / € / $ / ₿)",
+                                        he = "מחירון פרסום (₴ / € / $ / ₿)",
+                                        fr = "Tarifs Pub (₴ / € / $ / ₿)",
+                                        ru = "Расценки (₴ / € / $ / ₿)"
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        editingPlan = null
+                                        showPlanDialog = true
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("add_pricing_plan_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(PortalText.tr(language, "Тариф", "Tarif", "Plan", "מסלול", "Tarif", "Тариф"))
+                                }
+                            }
+                        }
+
+                        items(pricingPlans, key = { "admin_plan_${it.id}" }) { plan ->
+                            AdminPricingPlanRow(
+                                plan = plan,
+                                language = language,
+                                onToggleActive = { onSavePricingPlan(plan.copy(isActive = !plan.isActive)) },
+                                onEdit = {
+                                    editingPlan = plan
+                                    showPlanDialog = true
+                                },
+                                onDelete = { deletingPlan = plan }
+                            )
+                        }
+
+                        item(key = "advertiser_orders_header") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${PortalText.tr(language, "Заявки рекламодавців", "Werbe-Bestellungen", "Advertiser Orders", "הזמנות מפרסמים", "Commandes annonceurs", "Заказы рекламодателей")} (${adOrders.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+
+                        if (adOrders.isEmpty()) {
+                            item(key = "admin_orders_empty") {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Нових заявок на рекламу поки немає.",
+                                            de = "Noch keine Werbebestellungen.",
+                                            en = "No advertiser orders yet.",
+                                            he = "אין הזמנות ממפרסמים עדיין.",
+                                            fr = "Aucune commande pour l'instant.",
+                                            ru = "Новых заявок на рекламу пока нет."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(14.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            items(adOrders, key = { "admin_order_${it.id}" }) { order ->
+                                AdminAdOrderRow(
+                                    order = order,
+                                    language = language,
+                                    onPreview = {
+                                        startOrderInPreview = true
+                                        editingOrder = order
+                                    },
+                                    onEdit = {
+                                        startOrderInPreview = false
+                                        editingOrder = order
+                                    },
+                                    onApprove = { onApproveAdOrder(order.id) },
+                                    onReject = { onRejectAdOrder(order.id) }
+                                )
+                            }
+                        }
+
+                        item(key = "admin_ads_footer") {
+                            YarovoyStudioFooter(language = language)
+                        }
                     }
                 }
 
                 2 -> {
+                    val topMenus = remember(menuItems) { menuItems.filter { it.parentId == null } }
+                    val subMenusMap = remember(menuItems) {
+                        menuItems.filter { it.parentId != null }.groupBy { it.parentId!! }
+                    }
+
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item(key = "category_buttons_header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Кнопки категорій меню",
+                                        de = "Kategorie-Buttons",
+                                        en = "Category Menu Buttons",
+                                        he = "כפתורי קטגוריות",
+                                        fr = "Boutons de catégories",
+                                        ru = "Кнопки категорий меню"
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        editingCategoryButton = null
+                                        showCategoryDialog = true
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("add_category_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(PortalText.tr(language, "Кнопка", "Button", "Button", "כפתור", "Bouton", "Кнопка"))
+                                }
+                            }
+                        }
+
+                        items(categoryButtons, key = { "cat_btn_${it.categoryKey}" }) { catBtn ->
+                            AdminCategoryButtonRow(
+                                button = catBtn,
+                                language = language,
+                                onToggleVisible = {
+                                    onSaveCategoryButton(catBtn.copy(isVisible = !catBtn.isVisible))
+                                },
+                                onEdit = {
+                                    editingCategoryButton = catBtn
+                                    showCategoryDialog = true
+                                },
+                                onDelete = if (!catBtn.isBuiltIn) {
+                                    { deletingCategoryButton = catBtn }
+                                } else {
+                                    null
+                                }
+                            )
+                        }
+
+                        item(key = "menu_items_header") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Нижнє меню та підменю",
+                                        de = "Menü & Untermenüs",
+                                        en = "Menu & Submenus",
+                                        he = "תפריט ותתי-תפריטים",
+                                        fr = "Menu & sous-menus",
+                                        ru = "Нижнее меню и подменю"
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Button(
+                                    onClick = {
+                                        editingMenuItem = null
+                                        presetMenuParentId = null
+                                        showMenuDialog = true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("add_menu_item_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Додати пункт меню / підменю",
+                                            de = "Menü / Untermenü hinzufügen",
+                                            en = "Add Menu / Submenu",
+                                            he = "הוסף תפריט / תת-תפריט",
+                                            fr = "Ajouter menu / sous-menu",
+                                            ru = "Добавить пункт меню / подменю"
+                                        ),
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+
+                        items(topMenus, key = { "admin_menu_${it.id}" }) { parent ->
+                            val children = subMenusMap[parent.id].orEmpty()
+                            AdminMenuHierarchyCard(
+                                parent = parent,
+                                children = children,
+                                language = language,
+                                onAddSubmenu = {
+                                    editingMenuItem = null
+                                    presetMenuParentId = parent.id
+                                    showMenuDialog = true
+                                },
+                                onPreview = { item ->
+                                    previewingMenuItem = item
+                                },
+                                onToggleVisible = { item ->
+                                    onSaveMenuItem(item.copy(isPublished = !item.isPublished, isVisible = true))
+                                },
+                                onEdit = { item ->
+                                    editingMenuItem = item
+                                    presetMenuParentId = item.parentId
+                                    showMenuDialog = true
+                                },
+                                onDelete = { item ->
+                                    deletingMenuItem = item
+                                }
+                            )
+                        }
+
+                        item(key = "admin_menu_footer") {
+                            YarovoyStudioFooter(language = language)
+                        }
+                    }
+                }
+
+                3 -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item(key = "social_reach_info") {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Соцмережі та месенджери для охоплення 📢",
+                                            de = "Social Media & Messenger Verwaltung 📢",
+                                            en = "Social Networks & Messengers Reach 📢",
+                                            he = "רשתות חברתיות ומסנג'רים 📢",
+                                            fr = "Réseaux sociaux & messageries 📢",
+                                            ru = "Соцсети и мессенджеры для охвата 📢"
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Редагуйте, додавайте або видаляйте соцмережі для репостів і месенджери зв'язку (вкл. D-Hive тільки дзвінки та mFamily-Radio).",
+                                            de = "Soziale Netzwerke für Reichweite und Messenger (z.B. D-Hive Nur Anrufe & mFamily-Radio) bearbeiten oder löschen.",
+                                            en = "Add, edit, or delete social share networks and contact messengers (incl. D-Hive calls-only & mFamily-Radio).",
+                                            he = "הוסיפו, ערכו ומחקו רשתות חברתיות ומסנג'רים ליצירת קשר.",
+                                            fr = "Ajoutez, modifiez ou supprimez les réseaux sociaux et messageries.",
+                                            ru = "Добавляйте, редактируйте и удаляйте соцсети для охвата и мессенджеры (вкл. D-Hive только звонки и mFamily-Radio)."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        item(key = "add_social_cta") {
+                            Button(
+                                onClick = {
+                                    editingSocialChannel = null
+                                    showSocialDialog = true
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("add_social_channel_button")
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Додати соцмережу або месенджер",
+                                        de = "Social / Messenger hinzufügen",
+                                        en = "Add Social / Messenger",
+                                        he = "הוסף רשת / מסנג'ר",
+                                        fr = "Ajouter réseau / messagerie",
+                                        ru = "Добавить соцсеть или мессенджер"
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        items(socialChannels, key = { "admin_social_${it.id}" }) { channel ->
+                            AdminSocialChannelRow(
+                                channel = channel,
+                                language = language,
+                                onToggleVisible = {
+                                    onSaveSocialChannel(channel.copy(isVisible = !channel.isVisible))
+                                },
+                                onEdit = {
+                                    editingSocialChannel = channel
+                                    showSocialDialog = true
+                                },
+                                onDelete = { deletingSocialChannel = channel }
+                            )
+                        }
+
+                        item(key = "admin_social_footer") {
+                            YarovoyStudioFooter(language = language)
+                        }
+                    }
+                }
+
+                4 -> {
+                    AdminCommunityManagementTab(
+                        language = language,
+                        users = users,
+                        submissions = userSubmissions,
+                        giveaways = giveaways,
+                        giveawayEntries = giveawayEntries,
+                        onSaveUser = onAdminSaveUser,
+                        onToggleUserActive = onAdminToggleUserActive,
+                        onDeleteUser = { user -> onAdminDeleteUser(user.id) },
+                        onApproveSubmission = onAdminApproveSubmission,
+                        onRejectSubmission = onAdminRejectSubmission,
+                        onToggleSubmissionEnabled = onAdminToggleSubmissionEnabled,
+                        onDeleteSubmission = { sub -> onAdminDeleteSubmission(sub.id) },
+                        onSaveGiveaway = onAdminSaveGiveaway,
+                        onDeleteGiveaway = { gw -> onAdminDeleteGiveaway(gw.id) },
+                        onDrawWinner = onAdminDrawWinner,
+                        onShowMessage = onShowMessage
+                    )
+                }
+
+                5 -> {
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        item(key = "theme_card") {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Тема додатку",
+                                            de = "App-Design",
+                                            en = "App Theme",
+                                            he = "ערכת נושא",
+                                            fr = "Thème",
+                                            ru = "Тема приложения"
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(
+                                            ThemeMode.LIGHT to PortalText.tr(language, "Світла", "Hell", "Light", "בהיר", "Clair", "Светлая"),
+                                            ThemeMode.DARK to PortalText.tr(language, "Темна", "Dunkel", "Dark", "כהה", "Sombre", "Тёмная"),
+                                            ThemeMode.SYSTEM to PortalText.tr(language, "Авто", "System", "Auto", "אוטומטי", "Auto", "Авто")
+                                        ).forEach { (mode, label) ->
+                                            FilterChip(
+                                                selected = themeMode == mode,
+                                                onClick = { onSetThemeMode(mode) },
+                                                label = { Text(label) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "holiday_visuals_card") {
+                            val detectedToday = remember { detectCalendarHoliday() }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "Святкова візуалізація (Календар свят)",
+                                                    de = "Festtags-Visualisierung (Kalender)",
+                                                    en = "Holiday Visuals (Calendar Auto-Theme)",
+                                                    he = "עיצוב חגים אוטומטי לפי לוח שנה",
+                                                    fr = "Visuels des fêtes (Calendrier auto)",
+                                                    ru = "Праздничная визуализация (Календарь)"
+                                                ),
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "Автоматичне оформлення, сніг і феєрверки на Миколая, Різдво, Новий рік та інші свята",
+                                                    de = "Automatische Effekte zu Nikolaus, Weihnachten, Neujahr & mehr",
+                                                    en = "Auto effects & palette for St. Nicholas, Christmas, New Year & holidays",
+                                                    he = "אפקטים וצבעים לחגים באופן אוטומטי או ידני",
+                                                    fr = "Effets et thème auto pour Saint-Nicolas, Noël, Nouvel An...",
+                                                    ru = "Авто-оформление, снег и салюты на Святого Николая, Рождество, Новый год"
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = draftHolidayEnabled,
+                                            onCheckedChange = { draftHolidayEnabled = it },
+                                            modifier = Modifier.testTag("admin_holiday_enabled_switch")
+                                        )
+                                    }
+
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Зараз за календарем: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Активно: ${activeHoliday.badgeEmoji} ${activeHoliday.title(language)}",
+                                            de = "Heute im Kalender: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Aktiv: ${activeHoliday.title(language)}",
+                                            en = "Today's calendar: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Active: ${activeHoliday.title(language)}",
+                                            he = "היום בלוח: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • פעיל: ${activeHoliday.title(language)}",
+                                            fr = "Aujourd'hui : ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Actif : ${activeHoliday.title(language)}",
+                                            ru = "Сейчас по календарю: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Активно: ${activeHoliday.badgeEmoji} ${activeHoliday.title(language)}"
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = draftHolidayMode == HOLIDAY_MODE_AUTO,
+                                            enabled = draftHolidayEnabled,
+                                            onClick = { draftHolidayMode = HOLIDAY_MODE_AUTO },
+                                            label = {
+                                                Text(
+                                                    PortalText.tr(
+                                                        language,
+                                                        uk = "Авто (календар)",
+                                                        de = "Auto (Kalender)",
+                                                        en = "Auto (Calendar)",
+                                                        he = "אוטומטי (לוח)",
+                                                        fr = "Auto (Calendrier)",
+                                                        ru = "Авто (календарь)"
+                                                    )
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("holiday_mode_auto")
+                                        )
+                                        HolidayTheme.selectablePresets.forEach { preset ->
+                                            FilterChip(
+                                                selected = draftHolidayMode == preset.code,
+                                                enabled = draftHolidayEnabled,
+                                                onClick = { draftHolidayMode = preset.code },
+                                                label = { Text("${preset.badgeEmoji} ${preset.title(language)}") },
+                                                modifier = Modifier.testTag("holiday_mode_${preset.code}")
+                                            )
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            onSaveHolidaySettings(draftHolidayEnabled, draftHolidayMode)
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("admin_save_holiday_button")
+                                    ) {
+                                        Text(
+                                            PortalText.tr(
+                                                language,
+                                                uk = "Зберегти налаштування свят",
+                                                de = "Festtags-Einstellungen speichern",
+                                                en = "Save Holiday Settings",
+                                                he = "שמור הגדרות חגים",
+                                                fr = "Enregistrer les paramètres des fêtes",
+                                                ru = "Сохранить настройки праздников"
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         item(key = "lang_card") {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
@@ -305,21 +1125,148 @@ fun AdminDashboardScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = PortalText.tr(language, "Portal-Sprache", "Язык интерфейса"),
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Мова інтерфейсу (6 мов)",
+                                            de = "Portal-Sprache (6 Sprachen)",
+                                            en = "Portal Language (6 Languages)",
+                                            he = "שפת הממשק (6 שפות)",
+                                            fr = "Langue du portail (6 langues)",
+                                            ru = "Язык интерфейса (6 языков)"
+                                        ),
                                         style = MaterialTheme.typography.titleMedium
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        OutlinedButton(
-                                            onClick = { onSetLanguage(PortalLanguage.DE) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Deutsch (DE)")
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        PortalLanguage.entries.forEach { langOption ->
+                                            FilterChip(
+                                                selected = language == langOption,
+                                                onClick = { onSetLanguage(langOption) },
+                                                label = { Text("${langOption.flag} ${langOption.nativeName}") }
+                                            )
                                         }
-                                        OutlinedButton(
-                                            onClick = { onSetLanguage(PortalLanguage.RU) },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Русский (RU)")
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "humor_timer_card") {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "Автозміна жартів по таймеру",
+                                                    de = "Humor-Banner Timer",
+                                                    en = "Auto-Rotate Humor Jokes",
+                                                    he = "החלפת בדיחות אוטומטית",
+                                                    fr = "Rotation auto des blagues",
+                                                    ru = "Автосмена шуток по таймеру"
+                                                ),
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "Вмикайте або вимикайте зміну жартів і вибирайте інтервал",
+                                                    de = "Automatischen Wechsel und Zeitintervall wählen",
+                                                    en = "Toggle automatic rotation and pick interval",
+                                                    he = "הפעל/כבה החלפה אוטומטית ובחר זמן",
+                                                    fr = "Activer/désactiver et choisir l'intervalle",
+                                                    ru = "Включайте или отключайте смену шуток и выбирайте тайминг"
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = humorAutoRotate,
+                                            onCheckedChange = onSetHumorAutoRotate,
+                                            modifier = Modifier.testTag("admin_humor_autorotate_switch")
+                                        )
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        listOf(5, 10, 20, 30, 60).forEach { secs ->
+                                            FilterChip(
+                                                selected = humorIntervalSeconds == secs,
+                                                enabled = humorAutoRotate,
+                                                onClick = { onSetHumorIntervalSeconds(secs) },
+                                                label = {
+                                                    Text(
+                                                        PortalText.tr(
+                                                            language,
+                                                            uk = "$secs сек",
+                                                            de = "$secs Sek.",
+                                                            en = "${secs}s",
+                                                            he = "$secs שנ׳",
+                                                            fr = "${secs}s",
+                                                            ru = "$secs сек"
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("humor_interval_${secs}s")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "session_timer_card") {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Таймер адмін-сесії",
+                                            de = "Admin-Sitzungstimer",
+                                            en = "Admin Session Timeout",
+                                            he = "זמן סשן ניהול",
+                                            fr = "Durée de session admin",
+                                            ru = "Таймер сессии админ-панели"
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        listOf(5, 15, 30, 60, 0).forEach { mins ->
+                                            FilterChip(
+                                                selected = defaultSessionMinutes == mins,
+                                                onClick = { onSetDefaultSessionDuration(mins) },
+                                                label = {
+                                                    Text(if (mins == 0) "∞" else "$mins min")
+                                                }
+                                            )
                                         }
                                     }
                                 }
@@ -338,7 +1285,15 @@ fun AdminDashboardScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = PortalText.tr(language, "Admin & Recovery E-Mail", "Email администратора и восстановления"),
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Email адміна та відновлення",
+                                            de = "Admin & Recovery E-Mail",
+                                            en = "Admin & Recovery Email",
+                                            he = "אימייל מנהל ושחזור",
+                                            fr = "E-mail admin & récupération",
+                                            ru = "Email администратора и восстановления"
+                                        ),
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     OutlinedTextField(
@@ -353,9 +1308,9 @@ fun AdminDashboardScreen(
                                             onUpdateEmail(newEmailInput) { ok, _ ->
                                                 onShowMessage(
                                                     if (ok) {
-                                                        PortalText.tr(language, "E-Mail aktualisiert", "Email обновлён")
+                                                        PortalText.tr(language, "Email оновлено", "E-Mail aktualisiert", "Email updated", "האימייל עודכן", "E-mail mis à jour", "Email обновлён")
                                                     } else {
-                                                        PortalText.tr(language, "Ungültige E-Mail", "Некорректный Email")
+                                                        PortalText.tr(language, "Некоректний Email", "Ungültige E-Mail", "Invalid Email", "אימייל לא תקין", "E-mail invalide", "Некорректный Email")
                                                     }
                                                 )
                                             }
@@ -364,7 +1319,7 @@ fun AdminDashboardScreen(
                                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary)
                                     ) {
                                         Text(
-                                            PortalText.tr(language, "E-Mail speichern", "Сохранить Email"),
+                                            PortalText.tr(language, "Зберегти Email", "E-Mail speichern", "Save Email", "שמור אימייל", "Enregistrer", "Сохранить Email"),
                                             color = Color.White
                                         )
                                     }
@@ -383,15 +1338,27 @@ fun AdminDashboardScreen(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    var showAdminPassEdit by remember { mutableStateOf(false) }
                                     Text(
-                                        text = PortalText.tr(language, "Passwort ändern", "Сменить пароль администратора"),
+                                        text = PortalText.tr(language, "Змінити пароль", "Passwort ändern", "Change Password", "שינוי סיסמה", "Changer le mot de passe", "Сменить пароль"),
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     OutlinedTextField(
                                         value = currentPassInput,
                                         onValueChange = { currentPassInput = it },
-                                        label = { Text(PortalText.tr(language, "Aktuelles Passwort", "Текущий пароль")) },
-                                        visualTransformation = PasswordVisualTransformation(),
+                                        label = { Text(PortalText.tr(language, "Поточний пароль", "Aktuelles Passwort", "Current Password", "סיסמה נוכחית", "Mot de passe actuel", "Текущий пароль")) },
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = { showAdminPassEdit = !showAdminPassEdit },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            ) {
+                                                Icon(
+                                                    if (showAdminPassEdit) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        },
+                                        visualTransformation = if (showAdminPassEdit) VisualTransformation.None else PasswordVisualTransformation(),
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -399,8 +1366,19 @@ fun AdminDashboardScreen(
                                     OutlinedTextField(
                                         value = newPassInput,
                                         onValueChange = { newPassInput = it },
-                                        label = { Text(PortalText.tr(language, "Neues Passwort (min. 6)", "Новый пароль (мин. 6 симв.)")) },
-                                        visualTransformation = PasswordVisualTransformation(),
+                                        label = { Text(PortalText.tr(language, "Новий пароль (мін. 6)", "Neues Passwort (min. 6)", "New Password (min. 6)", "סיסמה חדשה (מינ׳ 6)", "Nouveau mot de passe", "Новый пароль (мин. 6)")) },
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = { showAdminPassEdit = !showAdminPassEdit },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            ) {
+                                                Icon(
+                                                    if (showAdminPassEdit) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        },
+                                        visualTransformation = if (showAdminPassEdit) VisualTransformation.None else PasswordVisualTransformation(),
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -412,12 +1390,12 @@ fun AdminDashboardScreen(
                                                     currentPassInput = ""
                                                     newPassInput = ""
                                                     onShowMessage(
-                                                        PortalText.tr(language, "Passwort geändert", "Пароль успешно изменён")
+                                                        PortalText.tr(language, "Пароль змінено", "Passwort geändert", "Password updated", "הסיסמה שונתה", "Mot de passe mis à jour", "Пароль успешно изменён")
                                                     )
                                                 } else {
                                                     val msg = when (err) {
-                                                        "PASSWORD_TOO_SHORT" -> PortalText.tr(language, "Mindestens 6 Zeichen", "Минимум 6 символов")
-                                                        else -> PortalText.tr(language, "Aktuelles Passwort ist falsch", "Неверный текущий пароль")
+                                                        "PASSWORD_TOO_SHORT" -> PortalText.tr(language, "Мінімум 6 символів", "Mindestens 6 Zeichen", "At least 6 characters", "לפחות 6 תווים", "6 caractères minimum", "Минимум 6 символов")
+                                                        else -> PortalText.tr(language, "Поточний пароль невірний", "Aktuelles Passwort falsch", "Wrong current password", "סיסמה נוכחית שגויה", "Mot de passe actuel incorrect", "Неверный текущий пароль")
                                                     }
                                                     onShowMessage(msg)
                                                 }
@@ -427,12 +1405,16 @@ fun AdminDashboardScreen(
                                         colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary)
                                     ) {
                                         Text(
-                                            PortalText.tr(language, "Passwort aktualisieren", "Обновить пароль"),
+                                            PortalText.tr(language, "Оновити пароль", "Passwort aktualisieren", "Update Password", "עדכן סיסמה", "Mettre à jour", "Обновить пароль"),
                                             color = Color.White
                                         )
                                     }
                                 }
                             }
+                        }
+
+                        item(key = "admin_settings_footer") {
+                            YarovoyStudioFooter(language = language)
                         }
                     }
                 }
@@ -448,7 +1430,9 @@ fun AdminDashboardScreen(
             onSave = { deal ->
                 onSaveDeal(deal)
                 showDealDialog = false
-                onShowMessage(PortalText.tr(language, "Material gespeichert", "Материал сохранён"))
+                onShowMessage(
+                    PortalText.tr(language, "Матеріал збережено", "Material gespeichert", "Deal saved", "המבצע נשמר", "Offre enregistrée", "Материал сохранён")
+                )
             }
         )
     }
@@ -461,7 +1445,69 @@ fun AdminDashboardScreen(
             onSave = { ad ->
                 onSaveAd(ad)
                 showAdDialog = false
-                onShowMessage(PortalText.tr(language, "Werbung gespeichert", "Реклама сохранена"))
+                onShowMessage(
+                    PortalText.tr(language, "Рекламу збережено", "Werbung gespeichert", "Ad saved", "המודעה נשמרה", "Publicité enregistrée", "Реклама сохранена")
+                )
+            }
+        )
+    }
+
+    if (showPlanDialog) {
+        AdminPricingPlanEditorDialog(
+            initialPlan = editingPlan,
+            language = language,
+            onDismiss = { showPlanDialog = false },
+            onSave = { plan ->
+                onSavePricingPlan(plan)
+                showPlanDialog = false
+                onShowMessage(
+                    PortalText.tr(language, "Тариф збережено", "Tarif gespeichert", "Pricing plan saved", "התוכנית נשמרה", "Tarif enregistré", "Тариф сохранён")
+                )
+            }
+        )
+    }
+
+    if (editingOrder != null) {
+        val currentOrder = editingOrder!!
+        AdminAdOrderEditorDialog(
+            order = currentOrder,
+            language = language,
+            startInPreview = startOrderInPreview,
+            onDismiss = { editingOrder = null },
+            onSaveOrderEdits = { updatedOrder ->
+                onUpdateAdOrder(updatedOrder)
+                editingOrder = updatedOrder
+            },
+            onApproveAndPublish = { orderId, editedAd ->
+                onApproveEditedAdOrder(orderId, editedAd)
+                editingOrder = null
+            },
+            onRejectOrder = { orderId ->
+                onRejectAdOrder(orderId)
+                editingOrder = null
+            }
+        )
+    }
+
+    if (deletingPlan != null) {
+        AlertDialog(
+            onDismissRequest = { deletingPlan = null },
+            title = { Text(PortalText.tr(language, "Видалити тариф?", "Tarif löschen?", "Delete pricing plan?", "למחוק תוכנית?", "Supprimer ?", "Удалить тариф?")) },
+            text = { Text(deletingPlan!!.title) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeletePricingPlan(deletingPlan!!.id)
+                        deletingPlan = null
+                    }
+                ) {
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingPlan = null }) {
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
+                }
             }
         )
     }
@@ -469,7 +1515,7 @@ fun AdminDashboardScreen(
     if (deletingDeal != null) {
         AlertDialog(
             onDismissRequest = { deletingDeal = null },
-            title = { Text(PortalText.tr(language, "Material löschen?", "Удалить материал?")) },
+            title = { Text(PortalText.tr(language, "Видалити матеріал?", "Material löschen?", "Delete deal?", "למחוק מבצע?", "Supprimer ?", "Удалить материал?")) },
             text = { Text(deletingDeal!!.title) },
             confirmButton = {
                 TextButton(
@@ -478,12 +1524,12 @@ fun AdminDashboardScreen(
                         deletingDeal = null
                     }
                 ) {
-                    Text(PortalText.tr(language, "Löschen", "Удалить"), color = MaterialTheme.colorScheme.error)
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingDeal = null }) {
-                    Text(PortalText.tr(language, "Abbrechen", "Отмена"))
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
                 }
             }
         )
@@ -492,7 +1538,7 @@ fun AdminDashboardScreen(
     if (deletingAd != null) {
         AlertDialog(
             onDismissRequest = { deletingAd = null },
-            title = { Text(PortalText.tr(language, "Werbung löschen?", "Удалить рекламу?")) },
+            title = { Text(PortalText.tr(language, "Видалити рекламу?", "Werbung löschen?", "Delete ad?", "למחוק מודעה?", "Supprimer ?", "Удалить рекламу?")) },
             text = { Text(deletingAd!!.title) },
             confirmButton = {
                 TextButton(
@@ -501,15 +1547,190 @@ fun AdminDashboardScreen(
                         deletingAd = null
                     }
                 ) {
-                    Text(PortalText.tr(language, "Löschen", "Удалить"), color = MaterialTheme.colorScheme.error)
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingAd = null }) {
-                    Text(PortalText.tr(language, "Abbrechen", "Отмена"))
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
                 }
             }
         )
+    }
+
+    if (showMenuDialog) {
+        AdminMenuItemEditorDialog(
+            initialItem = editingMenuItem,
+            presetParentId = presetMenuParentId,
+            topLevelMenus = menuItems.filter { it.parentId == null },
+            categoryButtons = categoryButtons,
+            language = language,
+            onDismiss = { showMenuDialog = false },
+            onSave = { item ->
+                onSaveMenuItem(item)
+                showMenuDialog = false
+                onShowMessage(
+                    PortalText.tr(language, "Меню збережено", "Menü gespeichert", "Menu saved", "התפריט נשמר", "Menu enregistré", "Меню сохранено")
+                )
+            }
+        )
+    }
+
+    if (showCategoryDialog) {
+        AdminCategoryButtonEditorDialog(
+            initialButton = editingCategoryButton,
+            language = language,
+            onDismiss = { showCategoryDialog = false },
+            onSave = { button ->
+                onSaveCategoryButton(button)
+                showCategoryDialog = false
+                onShowMessage(
+                    PortalText.tr(language, "Категорію оновлено", "Kategorie gespeichert", "Category updated", "הקטגוריה עודכנה", "Catégorie mise à jour", "Кнопка категории обновлена")
+                )
+            }
+        )
+    }
+
+    if (deletingMenuItem != null) {
+        AlertDialog(
+            onDismissRequest = { deletingMenuItem = null },
+            title = { Text(PortalText.tr(language, "Видалити пункт меню?", "Menüpunkt löschen?", "Delete menu item?", "למחוק פריט תפריט?", "Supprimer ?", "Удалить пункт меню?")) },
+            text = { Text(deletingMenuItem!!.title) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteMenuItem(deletingMenuItem!!.id)
+                        deletingMenuItem = null
+                    }
+                ) {
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingMenuItem = null }) {
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
+                }
+            }
+        )
+    }
+
+    if (deletingCategoryButton != null) {
+        AlertDialog(
+            onDismissRequest = { deletingCategoryButton = null },
+            title = { Text(PortalText.tr(language, "Видалити кнопку категорії?", "Kategorie löschen?", "Delete category button?", "למחוק כפתור?", "Supprimer ?", "Удалить кнопку категории?")) },
+            text = { Text(deletingCategoryButton!!.displayLabel(language)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteCustomCategoryButton(deletingCategoryButton!!.categoryKey)
+                        deletingCategoryButton = null
+                    }
+                ) {
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingCategoryButton = null }) {
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
+                }
+            }
+        )
+    }
+
+    if (showSocialDialog) {
+        AdminSocialChannelDialog(
+            initialChannel = editingSocialChannel,
+            language = language,
+            onDismiss = { showSocialDialog = false },
+            onSave = { channel ->
+                onSaveSocialChannel(channel)
+                showSocialDialog = false
+                onShowMessage(
+                    PortalText.tr(
+                        language,
+                        uk = "Соцмережу / месенджер збережено",
+                        de = "Social / Messenger gespeichert",
+                        en = "Social / Messenger saved",
+                        he = "הערוץ נשמר",
+                        fr = "Réseau enregistré",
+                        ru = "Соцсеть / мессенджер сохранены"
+                    )
+                )
+            }
+        )
+    }
+
+    if (deletingSocialChannel != null) {
+        AlertDialog(
+            onDismissRequest = { deletingSocialChannel = null },
+            title = {
+                Text(
+                    PortalText.tr(
+                        language,
+                        uk = "Видалити соцмережу / месенджер?",
+                        de = "Kanal löschen?",
+                        en = "Delete social channel?",
+                        he = "למחוק ערוץ?",
+                        fr = "Supprimer ce réseau ?",
+                        ru = "Удалить соцсеть / мессенджер?"
+                    )
+                )
+            },
+            text = { Text(deletingSocialChannel!!.title) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteSocialChannel(deletingSocialChannel!!.id)
+                        deletingSocialChannel = null
+                    }
+                ) {
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingSocialChannel = null }) {
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
+                }
+            }
+        )
+    }
+
+    if (previewingMenuItem != null) {
+        val target = previewingMenuItem!!
+        Dialog(
+            onDismissRequest = { previewingMenuItem = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 14.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                MenuItemDetailScreen(
+                    menuItem = target,
+                    language = language,
+                    isPreview = true,
+                    onBack = { previewingMenuItem = null },
+                    onShowMessage = onShowMessage,
+                    onEditFromPreview = {
+                        previewingMenuItem = null
+                        editingMenuItem = target
+                        presetMenuParentId = target.parentId
+                        showMenuDialog = true
+                    },
+                    onPublishFromPreview = {
+                        onSaveMenuItem(target.copy(isPublished = true, isVisible = true))
+                        previewingMenuItem = null
+                        onShowMessage(
+                            PortalText.tr(language, "Опубліковано в меню", "Im Menü veröffentlicht", "Published to menu", "פורסם בתפריט", "Publié dans le menu", "Опубликовано в меню")
+                        )
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -578,9 +1799,8 @@ private fun AdminDealRow(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${deal.viewsCount} ${PortalText.tr(language, "Aufrufe", "просм.")} • " +
-                        if (deal.isPublished) PortalText.tr(language, "Live", "Опубликовано")
-                        else PortalText.tr(language, "Entwurf", "Черновик"),
+                    text = "${deal.viewsCount} ${PortalText.tr(language, "перегл.", "Aufrufe", "views", "צפיות", "vues", "просм.")} • " +
+                        if (deal.isPublished) "Live" else "Draft",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -619,6 +1839,8 @@ private fun AdminAdRow(
 ) {
     val type = AdType.fromName(ad.adType)
     val slot = AdPlacementSlot.fromName(ad.slot)
+    val now = System.currentTimeMillis()
+    val timerLabel = formatAdRemainingLabel(ad.expiresAtMillis, now, language)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -633,7 +1855,7 @@ private fun AdminAdRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = type.label(language),
+                    text = "${type.label(language)} • ⏱ $timerLabel",
                     style = MaterialTheme.typography.labelMedium,
                     color = CoralPrimary
                 )
@@ -646,7 +1868,7 @@ private fun AdminAdRow(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${slot.label(language)} • ${ad.clicksCount} ${PortalText.tr(language, "Klicks", "кликов")}",
+                    text = "${slot.label(language)} • ${ad.clicksCount} ${PortalText.tr(language, "кліків", "Klicks", "clicks", "לחיצות", "clics", "кликов")}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -669,6 +1891,732 @@ private fun AdminAdRow(
                         contentDescription = stringResource(R.string.cd_delete_item),
                         tint = MaterialTheme.colorScheme.error
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminPricingPlanRow(
+    plan: AdPricingPlanEntity,
+    language: PortalLanguage,
+    onToggleActive: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val unit = AdDurationUnit.fromName(plan.durationUnit)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = plan.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${plan.priceUah}₴ • €${plan.priceEur} • $${plan.priceUsd} • ${plan.priceBtc}₿",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = EmeraldSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${AdPlacementSlot.fromName(plan.slot).label(language)} • ${
+                        if (unit == AdDurationUnit.UNLIMITED) "∞" else "${plan.durationValue} ${unit.label(language)}"
+                    }",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = plan.isActive, onCheckedChange = { onToggleActive() })
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("edit_pricing_plan_${plan.id}")
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                ) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.cd_delete_item),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminAdOrderRow(
+    order: AdOrderEntity,
+    language: PortalLanguage,
+    onPreview: () -> Unit,
+    onEdit: () -> Unit,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
+) {
+    val status = AdOrderStatus.fromName(order.status)
+    val currency = AdCurrency.fromCode(order.currency)
+    val unit = AdDurationUnit.fromName(order.durationUnit)
+    val slot = AdPlacementSlot.fromName(order.slot)
+    val badgeColor = when (status) {
+        AdOrderStatus.PENDING -> AmberGold
+        AdOrderStatus.APPROVED -> EmeraldSecondary
+        AdOrderStatus.REJECTED -> MaterialTheme.colorScheme.error
+    }
+
+    Surface(
+        onClick = onEdit,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_order_card_${order.id}")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${order.companyName} (${order.advertiserEmail})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = EmeraldSecondary
+                    )
+                    Text(
+                        text = order.adTitle.ifBlank { order.planTitle },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onPreview,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("preview_order_${order.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Visibility,
+                            contentDescription = PortalText.tr(
+                                language,
+                                uk = "Перегляд перед публікацією",
+                                de = "Vorschau",
+                                en = "Preview ad",
+                                he = "תצוגה מקדימה",
+                                fr = "Aperçu",
+                                ru = "Предпросмотр"
+                            ),
+                            tint = CoralPrimary
+                        )
+                    }
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("edit_order_${order.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = PortalText.tr(
+                                language,
+                                uk = "Редагувати заявку",
+                                de = "Bearbeiten",
+                                en = "Edit order",
+                                he = "ערוך הזמנה",
+                                fr = "Modifier",
+                                ru = "Редактировать заявку"
+                            ),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${order.planTitle} • ${slot.label(language)} • ${currency.formatAmount(order.quotedPrice)} • ${
+                        if (unit == AdDurationUnit.UNLIMITED) "∞" else "${order.durationValue} ${unit.label(language)}"
+                    }",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CoralPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = badgeColor.copy(alpha = 0.2f),
+                    border = BorderStroke(1.dp, badgeColor)
+                ) {
+                    Text(
+                        text = status.label(language),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = badgeColor,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            if (order.adTextHeadline.isNotBlank() || order.adTextBody.isNotBlank() || order.targetUrl.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (order.adTextHeadline.isNotBlank()) {
+                            Text(
+                                text = order.adTextHeadline,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (order.adTextBody.isNotBlank()) {
+                            Text(
+                                text = order.adTextBody,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (order.targetUrl.isNotBlank()) {
+                            Text(
+                                text = order.targetUrl,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onPreview,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("order_row_preview_btn_${order.id}")
+                ) {
+                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = PortalText.tr(language, "Прев'ю", "Vorschau", "Preview", "תצוגה", "Aperçu", "Превью"),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("order_row_edit_btn_${order.id}")
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = PortalText.tr(language, "Змінити", "Ändern", "Edit", "ערוך", "Modifier", "Править"),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+
+            if (status == AdOrderStatus.PENDING) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onApprove,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("approve_ad_order_${order.id}")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "Схвалити і запустити", "Freigeben", "Approve & Launch", "אשר והפעל", "Approuver", "Одобрить и запустить"),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onReject,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("reject_ad_order_${order.id}")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "Відхилити", "Ablehnen", "Reject", "דחה", "Rejeter", "Отклонить"),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminCategoryButtonRow(
+    button: CategoryButtonEntity,
+    language: PortalLanguage,
+    onToggleVisible: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (button.customIconUri.isNotBlank()) {
+                    CustomIconOrEmoji(
+                        customIconUri = button.customIconUri,
+                        fallbackEmoji = "",
+                        contentDescription = button.displayLabel(language),
+                        sizeDp = 26
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = button.displayLabel(language),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (button.isBuiltIn) {
+                            "${button.categoryKey}${if (button.customLabel.isNotBlank()) " • renamed" else ""}"
+                        } else {
+                            "Custom • ${button.filterKeyword.ifBlank { "all" }}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = button.isVisible, onCheckedChange = { onToggleVisible() })
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("edit_cat_btn_${button.categoryKey}")
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
+                }
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = stringResource(R.string.cd_delete_item),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminMenuHierarchyCard(
+    parent: MenuItemEntity,
+    children: List<MenuItemEntity>,
+    language: PortalLanguage,
+    onAddSubmenu: () -> Unit,
+    onPreview: (MenuItemEntity) -> Unit,
+    onToggleVisible: (MenuItemEntity) -> Unit,
+    onEdit: (MenuItemEntity) -> Unit,
+    onDelete: (MenuItemEntity) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CustomIconOrEmoji(
+                        customIconUri = parent.customIconUri,
+                        fallbackEmoji = MenuIconKey.fromName(parent.iconKey).emoji,
+                        contentDescription = parent.title,
+                        sizeDp = 24
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = parent.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${MenuActionType.fromName(parent.actionType).label(language)} • " +
+                                if (parent.isPublished && parent.isVisible) "Live" else "Draft",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (parent.isPublished && parent.isVisible) EmeraldSecondary else CoralPrimary
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = parent.isPublished && parent.isVisible,
+                        onCheckedChange = { onToggleVisible(parent) }
+                    )
+                    IconButton(
+                        onClick = { onPreview(parent) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            Icons.Rounded.Visibility,
+                            contentDescription = "Preview",
+                            tint = EmeraldSecondary
+                        )
+                    }
+                    IconButton(
+                        onClick = { onEdit(parent) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
+                    }
+                    IconButton(
+                        onClick = { onDelete(parent) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = stringResource(R.string.cd_delete_item),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
+            if (children.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                children.forEach { child ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SubdirectoryArrowRight,
+                                contentDescription = null,
+                                tint = CoralPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CustomIconOrEmoji(
+                                customIconUri = child.customIconUri,
+                                fallbackEmoji = MenuIconKey.fromName(child.iconKey).emoji,
+                                contentDescription = child.title,
+                                sizeDp = 20
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(
+                                    text = child.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(if (child.isPublished && child.isVisible) "Live" else "Draft")
+                                        if (child.imageUri.isNotBlank()) append(" • 🖼")
+                                        val desc = child.actionValue.ifBlank {
+                                            MenuActionType.fromName(child.actionType).label(language)
+                                        }
+                                        append(" • $desc")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (child.isPublished && child.isVisible) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        CoralPrimary
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = child.isPublished && child.isVisible,
+                                onCheckedChange = { onToggleVisible(child) }
+                            )
+                            IconButton(
+                                onClick = { onPreview(child) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Visibility,
+                                    contentDescription = "Preview",
+                                    tint = EmeraldSecondary
+                                )
+                            }
+                            IconButton(
+                                onClick = { onEdit(child) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
+                            }
+                            IconButton(
+                                onClick = { onDelete(child) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = stringResource(R.string.cd_delete_item),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onAddSubmenu,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("add_submenu_to_${parent.id}")
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    PortalText.tr(
+                        language,
+                        uk = "Додати підменю до «${parent.title}»",
+                        de = "Untermenü hinzufügen",
+                        en = "Add Submenu",
+                        he = "הוסף תת-תפריט",
+                        fr = "Ajouter sous-menu",
+                        ru = "Добавить подменю в «${parent.title}»"
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminSocialChannelRow(
+    channel: SocialChannelEntity,
+    language: PortalLanguage,
+    onToggleVisible: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val platform = SocialPlatformKey.fromName(channel.platformKey)
+    val type = SocialChannelType.fromName(channel.channelType)
+    val (accentColor, icon) = socialPlatformStyle(platform)
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (channel.customIconUri.isNotBlank()) {
+                    CustomIconOrEmoji(
+                        customIconUri = channel.customIconUri,
+                        fallbackEmoji = "",
+                        contentDescription = channel.title,
+                        sizeDp = 32
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = channel.title,
+                        tint = accentColor,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = channel.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (channel.subtitle.isNotBlank()) {
+                        Text(
+                            text = channel.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (channel.url.isNotBlank()) {
+                        Text(
+                            text = channel.url,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Switch(
+                    checked = channel.isVisible,
+                    onCheckedChange = { onToggleVisible() },
+                    modifier = Modifier.testTag("toggle_social_${channel.id}")
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = accentColor.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = type.label(language),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accentColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (channel.callsOnly) {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = AmberGold
+                        ) {
+                            Text(
+                                text = PortalText.tr(language, "Тільки дзвінки", "Nur Anrufe", "Calls Only", "שיחות בלבד", "Appels seuls", "Только звонки"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF1A1C1E),
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("edit_social_${channel.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.cd_edit_item)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("delete_social_${channel.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = stringResource(R.string.cd_delete_item),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }

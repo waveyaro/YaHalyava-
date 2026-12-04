@@ -126,9 +126,9 @@ fun AdminDealEditorDialog(
                 ) {
                     Text(
                         text = if (initialDeal == null) {
-                            PortalText.tr(language, "Neues Material hinzufügen", "Добавить материал / акцию")
+                            PortalText.tr(language, "Додати матеріал", "Neues Material", "Add Material", "הוסף מבצע", "Ajouter une offre", "Добавить материал")
                         } else {
-                            PortalText.tr(language, "Material bearbeiten", "Редактировать материал")
+                            PortalText.tr(language, "Редагувати матеріал", "Material bearbeiten", "Edit Material", "ערוך מבצע", "Modifier l'offre", "Редактировать материал")
                         },
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -150,23 +150,18 @@ fun AdminDealEditorDialog(
                     contentScale = ContentScale.Crop
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                OutlinedButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(PortalText.tr(language, "Bild wählen", "Из галереи"))
-                    }
+                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(PortalText.tr(language, "Обрати фото з галереї", "Bild wählen", "Pick from gallery", "בחר תמונה מהגלריה", "Choisir une image", "Выбрать из галереи"))
                 }
 
                 Row(
@@ -174,10 +169,10 @@ fun AdminDealEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
-                        "drawable:img_deal_samples" to PortalText.tr(language, "Proben", "Пробники"),
-                        "drawable:img_deal_prizes" to PortalText.tr(language, "Gewinne", "Призы"),
-                        "drawable:img_hero_promo" to PortalText.tr(language, "Promo", "Промо"),
-                        "drawable:img_ad_banner_de" to PortalText.tr(language, "Spar-Banner", "Баннер")
+                        "drawable:img_deal_samples" to "Proben",
+                        "drawable:img_deal_prizes" to "Prizes",
+                        "drawable:img_hero_promo" to "Promo",
+                        "drawable:img_ad_banner_de" to "Banner"
                     ).forEach { (presetUri, label) ->
                         FilterChip(
                             selected = imageUri == presetUri,
@@ -190,7 +185,7 @@ fun AdminDealEditorDialog(
                 OutlinedTextField(
                     value = imageUri,
                     onValueChange = { imageUri = it },
-                    label = { Text(PortalText.tr(language, "Bild-URL oder Preset", "URL картинки или пресет")) },
+                    label = { Text(PortalText.tr(language, "URL картинки", "Bild-URL", "Image URL", "כתובת תמונה", "URL de l'image", "URL картинки")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -202,7 +197,7 @@ fun AdminDealEditorDialog(
                         title = it
                         validationError = null
                     },
-                    label = { Text(PortalText.tr(language, "Titel *", "Заголовок *")) },
+                    label = { Text(PortalText.tr(language, "Заголовок *", "Titel *", "Title *", "כותרת *", "Titre *", "Заголовок *")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -213,14 +208,14 @@ fun AdminDealEditorDialog(
                 OutlinedTextField(
                     value = brandName,
                     onValueChange = { brandName = it },
-                    label = { Text(PortalText.tr(language, "Marke / Anbieter", "Бренд / Магазин")) },
+                    label = { Text(PortalText.tr(language, "Бренд / Магазин", "Marke / Shop", "Brand / Store", "מותג / חנות", "Marque", "Бренд / Магазин")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(
-                    text = PortalText.tr(language, "Kategorie", "Категория"),
+                    text = PortalText.tr(language, "Категорія", "Kategorie", "Category", "קטגוריה", "Catégorie", "Категория"),
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -237,7 +232,7 @@ fun AdminDealEditorDialog(
                 }
 
                 Text(
-                    text = PortalText.tr(language, "Badge", "Бейдж"),
+                    text = PortalText.tr(language, "Бейдж", "Badge", "Badge", "תג", "Badge", "Бейдж"),
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -250,7 +245,7 @@ fun AdminDealEditorDialog(
                             onClick = { badge = b },
                             label = {
                                 Text(
-                                    if (b == DealBadge.NONE) PortalText.tr(language, "Ohne", "Без") else b.label(language)
+                                    if (b == DealBadge.NONE) "-" else b.label(language)
                                 )
                             }
                         )
@@ -260,7 +255,7 @@ fun AdminDealEditorDialog(
                 OutlinedTextField(
                     value = summary,
                     onValueChange = { summary = it },
-                    label = { Text(PortalText.tr(language, "Kurzbeschreibung *", "Краткое описание *")) },
+                    label = { Text(PortalText.tr(language, "Короткий опис *", "Kurzbeschreibung *", "Short Summary *", "תיאור קצר *", "Résumé *", "Краткое описание *")) },
                     minLines = 2,
                     maxLines = 3,
                     shape = RoundedCornerShape(12.dp),
@@ -272,7 +267,7 @@ fun AdminDealEditorDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text(PortalText.tr(language, "Vollständiger Text & Schritte", "Полный текст и условия участия")) },
+                    label = { Text(PortalText.tr(language, "Повний текст і кроки", "Vollständiger Text", "Full Details & Steps", "פרטים מלאים", "Description complète", "Полный текст и шаги")) },
                     minLines = 4,
                     maxLines = 7,
                     shape = RoundedCornerShape(12.dp),
@@ -283,7 +278,7 @@ fun AdminDealEditorDialog(
                     OutlinedTextField(
                         value = promoCode,
                         onValueChange = { promoCode = it },
-                        label = { Text(PortalText.tr(language, "Gutscheincode", "Промокод")) },
+                        label = { Text(PortalText.tr(language, "Промокод", "Code", "Promo Code", "קוד קופון", "Code promo", "Промокод")) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
@@ -291,7 +286,7 @@ fun AdminDealEditorDialog(
                     OutlinedTextField(
                         value = expiresAtLabel,
                         onValueChange = { expiresAtLabel = it },
-                        label = { Text(PortalText.tr(language, "Gültig bis", "Срок действия")) },
+                        label = { Text(PortalText.tr(language, "Термін дії", "Gültig bis", "Expires", "תוקף", "Expire le", "Срок")) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
@@ -301,7 +296,7 @@ fun AdminDealEditorDialog(
                 OutlinedTextField(
                     value = targetUrl,
                     onValueChange = { targetUrl = it },
-                    label = { Text(PortalText.tr(language, "Aktions-Link (https://...)", "Ссылка на акцию (https://...)")) },
+                    label = { Text("URL (https://...)") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -318,7 +313,7 @@ fun AdminDealEditorDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(PortalText.tr(language, "Veröffentlicht", "Опубликовано"))
+                            Text(PortalText.tr(language, "Опубліковано", "Veröffentlicht", "Published", "פורסם", "Publié", "Опубликовано"))
                             Switch(checked = isPublished, onCheckedChange = { isPublished = it })
                         }
                         Row(
@@ -326,7 +321,7 @@ fun AdminDealEditorDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(PortalText.tr(language, "Als Top-Deal hervorheben", "Закрепить в главных акциях"))
+                            Text(PortalText.tr(language, "Закріпити в топі", "Hervorheben", "Featured", "מומלץ", "À la une", "В главные акции"))
                             Switch(checked = isFeatured, onCheckedChange = { isFeatured = it })
                         }
                     }
@@ -345,8 +340,12 @@ fun AdminDealEditorDialog(
                         if (title.isBlank() || summary.isBlank()) {
                             validationError = PortalText.tr(
                                 language,
-                                "Bitte Titel und Kurzbeschreibung ausfüllen.",
-                                "Заполните заголовок и краткое описание."
+                                uk = "Заповніть заголовок і короткий опис.",
+                                de = "Bitte Titel und Kurzbeschreibung ausfüllen.",
+                                en = "Please enter title and summary.",
+                                he = "נא למלא כותרת ותיאור קצר.",
+                                fr = "Veuillez remplir le titre et le résumé.",
+                                ru = "Заполните заголовок и краткое описание."
                             )
                             return@Button
                         }
@@ -379,7 +378,7 @@ fun AdminDealEditorDialog(
                         .testTag("save_deal_button")
                 ) {
                     Text(
-                        text = PortalText.tr(language, "Material speichern", "Сохранить материал"),
+                        text = PortalText.tr(language, "Зберегти матеріал", "Material speichern", "Save Material", "שמור מבצע", "Enregistrer", "Сохранить материал"),
                         color = Color.White
                     )
                 }

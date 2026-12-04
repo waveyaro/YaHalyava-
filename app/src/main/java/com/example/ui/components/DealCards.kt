@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,8 +109,14 @@ fun HeroSpotlightCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
-                if (badge != DealBadge.NONE) {
-                    BadgePill(badge = badge, language = language)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    YaHalyavaWatermarkBadge()
+                    if (badge != DealBadge.NONE) {
+                        BadgePill(badge = badge, language = language)
+                    }
                 }
             }
             Column(
@@ -150,7 +157,8 @@ fun DealFeedCard(
     onCardClick: () -> Unit,
     onBookmarkClick: () -> Unit,
     onCopyPromoCode: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onShareClick: (() -> Unit)? = null
 ) {
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
@@ -203,25 +211,54 @@ fun DealFeedCard(
                         }
                     }
 
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                    ) {
-                        IconButton(
-                            onClick = onBookmarkClick,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(40.dp)
-                                .testTag("bookmark_button_${deal.id}")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (onShareClick != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                            ) {
+                                IconButton(
+                                    onClick = onShareClick,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(40.dp)
+                                        .testTag("share_button_${deal.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = stringResource(R.string.cd_share_deal),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                         ) {
-                            Icon(
-                                imageVector = if (deal.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = stringResource(R.string.cd_bookmark_deal),
-                                tint = if (deal.isBookmarked) CoralPrimary else MaterialTheme.colorScheme.onSurface
-                            )
+                            IconButton(
+                                onClick = onBookmarkClick,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(40.dp)
+                                    .testTag("bookmark_button_${deal.id}")
+                            ) {
+                                Icon(
+                                    imageVector = if (deal.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    contentDescription = stringResource(R.string.cd_bookmark_deal),
+                                    tint = if (deal.isBookmarked) CoralPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
+
+                YaHalyavaWatermarkBadge(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                )
             }
 
             Column(modifier = Modifier.padding(14.dp)) {
@@ -322,7 +359,15 @@ fun DealFeedCard(
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = PortalText.tr(language, "Code kopieren", "Копировать код"),
+                                    contentDescription = PortalText.tr(
+                                        language,
+                                        uk = "Скопіювати код",
+                                        de = "Code kopieren",
+                                        en = "Copy code",
+                                        he = "העתק קוד",
+                                        fr = "Copier le code",
+                                        ru = "Копировать код"
+                                    ),
                                     tint = CoralPrimary,
                                     modifier = Modifier.size(13.dp)
                                 )

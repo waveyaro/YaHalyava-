@@ -3,11 +3,15 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.PortalLanguage
+import com.example.data.model.ThemeMode
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -27,6 +31,14 @@ class AdminPreferencesRepository(private val context: Context) {
         val RECOVERY_CODE_HASH = stringPreferencesKey("recovery_code_hash")
         val RECOVERY_EXPIRES_AT = longPreferencesKey("recovery_expires_at")
         val PORTAL_LANGUAGE = stringPreferencesKey("portal_language")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ADMIN_SESSION_MINUTES = intPreferencesKey("admin_session_minutes")
+        val HUMOR_AUTO_ROTATE = booleanPreferencesKey("humor_auto_rotate")
+        val HUMOR_INTERVAL_SECONDS = intPreferencesKey("humor_interval_seconds")
+        val ADVERTISER_SESSION_ID = longPreferencesKey("advertiser_session_id")
+        val USER_SESSION_ID = longPreferencesKey("user_session_id")
+        val HOLIDAY_EFFECTS_ENABLED = booleanPreferencesKey("holiday_effects_enabled")
+        val HOLIDAY_OVERRIDE_MODE = stringPreferencesKey("holiday_override_mode")
     }
 
     companion object {
@@ -36,19 +48,104 @@ class AdminPreferencesRepository(private val context: Context) {
             "e499c4c8ea763ec1edc11e240fca32383729f64a642a12e4b684c009e4fbd733"
         private const val PBKDF2_ITERATIONS = 10_000
         private const val RECOVERY_TTL_MS = 15 * 60 * 1000L
+        const val DEFAULT_SESSION_MINUTES = 15
+        const val DEFAULT_HUMOR_INTERVAL_SECONDS = 10
     }
 
     val portalLanguage: Flow<PortalLanguage> = context.adminDataStore.data.map { prefs ->
-        PortalLanguage.fromCode(prefs[Keys.PORTAL_LANGUAGE] ?: PortalLanguage.DE.code)
+        PortalLanguage.fromCode(prefs[Keys.PORTAL_LANGUAGE] ?: PortalLanguage.UK.code)
+    }
+
+    val themeMode: Flow<ThemeMode> = context.adminDataStore.data.map { prefs ->
+        ThemeMode.fromCode(prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.code)
+    }
+
+    val adminSessionMinutes: Flow<Int> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.ADMIN_SESSION_MINUTES] ?: DEFAULT_SESSION_MINUTES
+    }
+
+    val humorAutoRotate: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.HUMOR_AUTO_ROTATE] ?: true
+    }
+
+    val humorIntervalSeconds: Flow<Int> = context.adminDataStore.data.map { prefs ->
+        (prefs[Keys.HUMOR_INTERVAL_SECONDS] ?: DEFAULT_HUMOR_INTERVAL_SECONDS).coerceIn(5, 120)
+    }
+
+    val holidayEffectsEnabled: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.HOLIDAY_EFFECTS_ENABLED] ?: true
+    }
+
+    val holidayOverrideMode: Flow<String> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.HOLIDAY_OVERRIDE_MODE] ?: HOLIDAY_MODE_AUTO
     }
 
     val adminEmail: Flow<String> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.ADMIN_EMAIL] ?: DEFAULT_ADMIN_EMAIL
     }
 
+    val advertiserSessionId: Flow<Long?> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.ADVERTISER_SESSION_ID]
+    }
+
+    val userSessionId: Flow<Long?> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.USER_SESSION_ID]
+    }
+
     suspend fun setLanguage(language: PortalLanguage) {
         context.adminDataStore.edit { prefs ->
             prefs[Keys.PORTAL_LANGUAGE] = language.code
+        }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.code
+        }
+    }
+
+    suspend fun setAdminSessionMinutes(minutes: Int) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.ADMIN_SESSION_MINUTES] = minutes.coerceAtLeast(0)
+        }
+    }
+
+    suspend fun setHumorAutoRotate(enabled: Boolean) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.HUMOR_AUTO_ROTATE] = enabled
+        }
+    }
+
+    suspend fun setHumorIntervalSeconds(seconds: Int) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.HUMOR_INTERVAL_SECONDS] = seconds.coerceIn(5, 120)
+        }
+    }
+
+    suspend fun saveHolidaySettings(enabled: Boolean, mode: String) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.HOLIDAY_EFFECTS_ENABLED] = enabled
+            prefs[Keys.HOLIDAY_OVERRIDE_MODE] = mode.ifBlank { HOLIDAY_MODE_AUTO }
+        }
+    }
+
+    suspend fun setAdvertiserSessionId(id: Long?) {
+        context.adminDataStore.edit { prefs ->
+            if (id == null) {
+                prefs.remove(Keys.ADVERTISER_SESSION_ID)
+            } else {
+                prefs[Keys.ADVERTISER_SESSION_ID] = id
+            }
+        }
+    }
+
+    suspend fun setUserSessionId(id: Long?) {
+        context.adminDataStore.edit { prefs ->
+            if (id == null) {
+                prefs.remove(Keys.USER_SESSION_ID)
+            } else {
+                prefs[Keys.USER_SESSION_ID] = id
+            }
         }
     }
 

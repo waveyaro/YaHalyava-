@@ -19,12 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -36,10 +44,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -49,55 +64,114 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
+import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
+import com.example.data.model.HolidayTheme
 import com.example.data.model.PortalLanguage
+import com.example.data.model.SocialChannelEntity
+import com.example.data.model.UserAccountEntity
 import com.example.ui.PortalText
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.DealFeedCard
 import com.example.ui.components.HeroSpotlightCard
+import com.example.ui.components.HolidayCelebrationBanner
+import com.example.ui.components.MessengersAndReachCard
+import com.example.ui.components.SocialShareTarget
+import com.example.ui.components.TopPatrioticBanner
+import com.example.ui.components.UkrainianHumorBanner
 import com.example.ui.components.YaHalyavaLogo
+import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
 
 @Composable
 fun PortalHomeScreen(
     language: PortalLanguage,
-    selectedCategory: DealCategory,
+    isDarkTheme: Boolean,
+    jokeIndex: Int,
+    humorAutoRotate: Boolean,
+    humorIntervalSeconds: Int,
+    selectedCategoryKey: String,
+    categoryButtons: List<CategoryButtonEntity>,
     searchQuery: String,
     deals: List<DealEntity>,
     featuredDeals: List<DealEntity>,
     activeAds: List<AdPlacementEntity>,
-    onToggleLanguage: () -> Unit,
-    onCategorySelected: (DealCategory) -> Unit,
+    onSelectLanguage: (PortalLanguage) -> Unit,
+    onToggleTheme: () -> Unit,
+    onNextJoke: () -> Unit,
+    onCategoryKeySelected: (String) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onDealClick: (DealEntity) -> Unit,
     onBookmarkClick: (DealEntity) -> Unit,
     onAdClick: (AdPlacementEntity) -> Unit,
     onOpenAdmin: () -> Unit,
+    onOpenAdPricing: () -> Unit,
+    onOpenAdvertiserCabinet: () -> Unit,
     onShowMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    homeScrollSignal: Int = 0,
+    modifier: Modifier = Modifier,
+    socialChannels: List<SocialChannelEntity> = emptyList(),
+    activeHoliday: HolidayTheme = HolidayTheme.NONE,
+    isHolidayAutoMode: Boolean = true,
+    currentUser: UserAccountEntity? = null,
+    onOpenUserCabinet: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
     val headerAds = activeAds.filter { it.slot == AdPlacementSlot.HEADER_BANNER.name }
     val feedAds = activeAds.filter { it.slot == AdPlacementSlot.FEED_INLINE.name }
+    var bannerDismissedForHoliday by remember(activeHoliday) { mutableStateOf(false) }
+
+    LaunchedEffect(homeScrollSignal) {
+        if (homeScrollSignal > 0) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "patriotic_banner") {
+                TopPatrioticBanner(
+                    language = language,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                )
+            }
+
+            if (activeHoliday != HolidayTheme.NONE && !bannerDismissedForHoliday) {
+                item(key = "holiday_celebration_banner") {
+                    HolidayCelebrationBanner(
+                        holiday = activeHoliday,
+                        language = language,
+                        isAutoMode = isHolidayAutoMode,
+                        onDismiss = { bannerDismissedForHoliday = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+
             item(key = "header") {
                 PortalTopBar(
                     language = language,
-                    onToggleLanguage = onToggleLanguage,
+                    isDarkTheme = isDarkTheme,
+                    onSelectLanguage = onSelectLanguage,
+                    onToggleTheme = onToggleTheme,
                     onOpenAdmin = onOpenAdmin,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    onOpenUserCabinet = onOpenUserCabinet,
+                    isUserLoggedIn = currentUser != null,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
 
@@ -109,8 +183,12 @@ fun PortalHomeScreen(
                         Text(
                             PortalText.tr(
                                 language,
-                                "Aktionen, Gratisproben, Gutscheine suchen...",
-                                "Поиск акций, пробников, промокодов..."
+                                uk = "Шукати шару, пробники, промокоди...",
+                                de = "Aktionen, Gratisproben, Gutscheine suchen...",
+                                en = "Search freebies, giveaways, coupons...",
+                                he = "חיפוש מתנות, דוגמיות וקופונים...",
+                                fr = "Rechercher bons plans, cadeaux, codes...",
+                                ru = "Поиск акций, пробников, промокодов..."
                             )
                         )
                     },
@@ -150,34 +228,144 @@ fun PortalHomeScreen(
             }
 
             item(key = "categories") {
+                val effectiveButtons = categoryButtons.ifEmpty {
+                    DealCategory.entries.mapIndexed { idx, cat ->
+                        CategoryButtonEntity(
+                            categoryKey = cat.name,
+                            customLabel = "",
+                            emoji = "",
+                            sortOrder = idx,
+                            isVisible = true,
+                            isBuiltIn = true
+                        )
+                    }
+                }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(DealCategory.entries) { category ->
-                        val selected = category == selectedCategory
+                    items(effectiveButtons, key = { it.categoryKey }) { catButton ->
+                        val selected = catButton.categoryKey == selectedCategoryKey
                         FilterChip(
                             selected = selected,
-                            onClick = { onCategorySelected(category) },
+                            onClick = { onCategoryKeySelected(catButton.categoryKey) },
+                            leadingIcon = if (catButton.customIconUri.isNotBlank()) {
+                                {
+                                    com.example.ui.components.CustomIconOrEmoji(
+                                        customIconUri = catButton.customIconUri,
+                                        fallbackEmoji = "",
+                                        contentDescription = catButton.displayLabel(language),
+                                        sizeDp = 18
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                             label = {
                                 Text(
-                                    text = category.label(language),
+                                    text = catButton.displayLabel(language),
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = CoralPrimary,
-                                selectedLabelColor = androidx.compose.ui.graphics.Color.White
+                                selectedLabelColor = Color.White
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
                                 borderColor = MaterialTheme.colorScheme.outline
                             ),
-                            modifier = Modifier.testTag("category_chip_${category.name}")
+                            modifier = Modifier.testTag("category_chip_${catButton.categoryKey}")
                         )
                     }
                 }
+            }
+
+            item(key = "humor_banner") {
+                UkrainianHumorBanner(
+                    language = language,
+                    jokeIndex = jokeIndex,
+                    humorAutoRotate = humorAutoRotate,
+                    humorIntervalSeconds = humorIntervalSeconds,
+                    onNextJoke = onNextJoke,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+
+            item(key = "member_club_invite_card") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenUserCabinet)
+                        .testTag("home_user_club_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (currentUser != null) {
+                                    "🎁 ${currentUser.fullName} • 🪙 ${currentUser.bonusPoints} • 🔥 ${currentUser.checkInStreak}д"
+                                } else {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "🎁 Клуб YaHalyava: Бонуси, Розіграші поштою та Свої акції!",
+                                        de = "🎁 YaHalyava Club: Punkte, Gewinnspiele & Tipps!",
+                                        en = "🎁 YaHalyava Club: Daily Coins, Postal Gifts & Submit Deals!",
+                                        he = "🎁 מועדון YaHalyava: מתנות, בונוסים והצעות שלך!",
+                                        fr = "🎁 Club YaHalyava : Cadeaux postaux & Bonus !",
+                                        ru = "🎁 Клуб YaHalyava: Бонусы, Розыгрыши по почте и Свои акции!"
+                                    )
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = if (currentUser != null) {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Відкрити кабінет: забрати бонус дня, запропонувати шару або взяти участь у розіграші →",
+                                        de = "Mitgliederbereich öffnen →",
+                                        en = "Open Member Cabinet: daily bonus, giveaways & deal tips →",
+                                        he = "פתח אזור אישי: בונוס יומי והגרלות →",
+                                        fr = "Ouvrir l'espace membre →",
+                                        ru = "Открыть кабинет: забрать бонус дня, предложить акцию или участвовать в розыгрыше →"
+                                    )
+                                } else {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Реєстрація по Email або телефону — забирай монети, запрошуй друзів і вигравай призи!",
+                                        de = "Mit E-Mail oder Telefon registrieren & Preise gewinnen!",
+                                        en = "Sign up via Email or Phone — earn coins, invite friends & win prizes!",
+                                        he = "הרשמה באימייל או בטלפון — צברו מטבעות וזכו בפרסים!",
+                                        fr = "Inscription par e-mail ou téléphone — gagnez des cadeaux !",
+                                        ru = "Регистрация по Email или телефону — копите бонусы, приглашайте друзей и выигрывайте призы!"
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "order_your_ad_promo") {
+                com.example.ui.components.OrderYourAdPromoBanner(
+                    language = language,
+                    onOpenPricing = onOpenAdPricing,
+                    onOpenAdvertiserCabinet = onOpenAdvertiserCabinet,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
 
             if (headerAds.isNotEmpty()) {
@@ -191,10 +379,18 @@ fun PortalHomeScreen(
                 }
             }
 
-            if (searchQuery.isBlank() && selectedCategory == DealCategory.ALL && featuredDeals.isNotEmpty()) {
+            if (searchQuery.isBlank() && selectedCategoryKey == DealCategory.ALL.name && featuredDeals.isNotEmpty()) {
                 item(key = "featured_section_title") {
                     Text(
-                        text = PortalText.tr(language, "Top-Empfehlungen", "Главные акции"),
+                        text = PortalText.tr(
+                            language,
+                            uk = "Гаряча шара дня 🔥",
+                            de = "Top-Empfehlungen",
+                            en = "Hot Picks Today",
+                            he = "המבצעים החמים היום",
+                            fr = "Sélection du jour",
+                            ru = "Главные акции"
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -217,6 +413,11 @@ fun PortalHomeScreen(
             }
 
             item(key = "feed_title") {
+                val activeCategoryTitle = categoryButtons
+                    .firstOrNull { it.categoryKey == selectedCategoryKey }
+                    ?.displayLabel(language)
+                    ?: DealCategory.fromName(selectedCategoryKey).label(language)
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -225,10 +426,20 @@ fun PortalHomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (selectedCategory == DealCategory.ALL) {
-                            PortalText.tr(language, "Aktuelle Aktionen & Gratis-Deals", "Свежие акции и халява")
+                        text = if (selectedCategoryKey == DealCategory.ALL.name &&
+                            categoryButtons.firstOrNull { it.categoryKey == DealCategory.ALL.name }?.customLabel.isNullOrBlank()
+                        ) {
+                            PortalText.tr(
+                                language,
+                                uk = "Свіжі пропозиції та халява",
+                                de = "Aktuelle Aktionen & Gratis-Deals",
+                                en = "Latest Deals & Freebies",
+                                he = "מבצעים ומתנות אחרונות",
+                                fr = "Derniers bons plans & cadeaux",
+                                ru = "Свежие акции и халява"
+                            )
                         } else {
-                            selectedCategory.label(language)
+                            activeCategoryTitle
                         },
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -264,8 +475,12 @@ fun PortalHomeScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    "Keine passenden Aktionen gefunden",
-                                    "Подходящих акций пока нет"
+                                    uk = "Упс! Всю шару вже розібрали (або фільтр занадто строгий)",
+                                    de = "Keine passenden Aktionen gefunden",
+                                    en = "No matching deals found",
+                                    he = "לא נמצאו מבצעים מתאימים",
+                                    fr = "Aucune offre correspondante",
+                                    ru = "Подходящих акций пока нет"
                                 ),
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center
@@ -274,8 +489,12 @@ fun PortalHomeScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    "Suchbegriff ändern oder neue Materialien im Admin-Bereich hinzufügen.",
-                                    "Измените фильтр или добавьте новые материалы через админ-панель."
+                                    uk = "Змініть пошук або додайте новий матеріал через адмін-панель.",
+                                    de = "Suchbegriff ändern oder neue Materialien im Admin-Bereich hinzufügen.",
+                                    en = "Try another query or publish new deals in the Admin Panel.",
+                                    he = "שנה חיפוש או הוסף מבצעים חדשים בפאנל הניהול.",
+                                    fr = "Modifiez la recherche ou ajoutez des offres dans l'admin.",
+                                    ru = "Измените фильтр или добавьте новые материалы через админ-панель."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -300,9 +519,26 @@ fun PortalHomeScreen(
                                 onShowMessage(
                                     PortalText.tr(
                                         language,
-                                        "Code kopiert: $code",
-                                        "Промокод скопирован: $code"
+                                        uk = "Промокод скопійовано: $code",
+                                        de = "Code kopiert: $code",
+                                        en = "Code copied: $code",
+                                        he = "הקוד הועתק: $code",
+                                        fr = "Code copié : $code",
+                                        ru = "Промокод скопирован: $code"
                                     )
+                                )
+                            },
+                            onShareClick = {
+                                shareToSocialTarget(
+                                    context = context,
+                                    clipboard = clipboard,
+                                    target = SocialShareTarget.SYSTEM_CHOOSER,
+                                    title = deal.title,
+                                    summary = deal.summary,
+                                    url = deal.targetUrl,
+                                    promoCode = deal.promoCode,
+                                    language = language,
+                                    onShowMessage = onShowMessage
                                 )
                             }
                         )
@@ -318,6 +554,21 @@ fun PortalHomeScreen(
                     }
                 }
             }
+
+            if (socialChannels.isNotEmpty()) {
+                item(key = "home_messengers_and_reach") {
+                    MessengersAndReachCard(
+                        socialChannels = socialChannels,
+                        language = language,
+                        onShowMessage = onShowMessage,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+
+            item(key = "yarovoy_footer") {
+                YarovoyStudioFooter(language = language)
+            }
         }
     }
 }
@@ -325,21 +576,53 @@ fun PortalHomeScreen(
 @Composable
 fun PortalTopBar(
     language: PortalLanguage,
-    onToggleLanguage: () -> Unit,
+    isDarkTheme: Boolean,
+    onSelectLanguage: (PortalLanguage) -> Unit,
+    onToggleTheme: () -> Unit,
     onOpenAdmin: () -> Unit,
+    onOpenUserCabinet: () -> Unit = {},
+    isUserLoggedIn: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    var langMenuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        YaHalyavaLogo()
+        YaHalyavaLogo(language = language)
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (isUserLoggedIn) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (isUserLoggedIn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenUserCabinet)
+                    .testTag("open_user_cabinet_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = PortalText.tr(
+                        language,
+                        uk = "Кабінет користувача",
+                        de = "Mitgliederbereich",
+                        en = "Member Cabinet",
+                        he = "אזור אישי",
+                        fr = "Espace Membre",
+                        ru = "Кабинет пользователя"
+                    ),
+                    tint = if (isUserLoggedIn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(10.dp).size(19.dp)
+                )
+            }
+
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -347,16 +630,80 @@ fun PortalTopBar(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onToggleLanguage)
-                    .testTag("language_toggle_button")
+                    .clickable(onClick = onToggleTheme)
+                    .testTag("theme_toggle_button")
             ) {
-                Text(
-                    text = language.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                Icon(
+                    imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = PortalText.tr(
+                        language,
+                        uk = "Змінити тему",
+                        de = "Design wechseln",
+                        en = "Switch theme",
+                        he = "החלף ערכת נושא",
+                        fr = "Changer de thème",
+                        ru = "Сменить тему"
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(10.dp).size(19.dp)
                 )
+            }
+
+            Box {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { langMenuExpanded = true }
+                        .testTag("language_toggle_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${language.flag} ${language.shortLabel}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDropDown,
+                            contentDescription = stringResource(R.string.cd_language_switch),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = langMenuExpanded,
+                    onDismissRequest = { langMenuExpanded = false }
+                ) {
+                    PortalLanguage.entries.forEach { langOption ->
+                        DropdownMenuItem(
+                            text = {
+                                Text("${langOption.flag}  ${langOption.nativeName}")
+                            },
+                            trailingIcon = {
+                                if (langOption == language) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = CoralPrimary
+                                    )
+                                }
+                            },
+                            onClick = {
+                                langMenuExpanded = false
+                                onSelectLanguage(langOption)
+                            }
+                        )
+                    }
+                }
             }
 
             Surface(
@@ -370,20 +717,14 @@ fun PortalTopBar(
                     .testTag("open_admin_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AdminPanelSettings,
                         contentDescription = stringResource(R.string.cd_admin_panel),
                         tint = CoralPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Admin",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = CoralPrimary
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }

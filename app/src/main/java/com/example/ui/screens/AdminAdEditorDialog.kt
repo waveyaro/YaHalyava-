@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,11 +54,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.model.AdDurationUnit
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
 import com.example.data.model.AdType
@@ -64,6 +68,7 @@ import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.components.DealMediaImage
 import com.example.ui.components.HtmlAdBannerView
+import com.example.ui.components.TextAdBannerView
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
@@ -82,8 +87,21 @@ fun AdminAdEditorDialog(
     var imageUri by remember { mutableStateOf(initialAd?.imageUri?.ifBlank { "drawable:img_ad_banner_de" } ?: "drawable:img_ad_banner_de") }
     var targetUrl by remember { mutableStateOf(initialAd?.targetUrl.orEmpty()) }
     var htmlCode by remember { mutableStateOf(initialAd?.htmlCode.orEmpty()) }
+    var textHeadline by remember { mutableStateOf(initialAd?.textHeadline.orEmpty()) }
+    var textBody by remember { mutableStateOf(initialAd?.textBody.orEmpty()) }
+    var textCtaLabel by remember { mutableStateOf(initialAd?.textCtaLabel.orEmpty()) }
+    var textAccentColor by remember { mutableStateOf(initialAd?.textAccentColor?.ifBlank { "CORAL" } ?: "CORAL") }
     var heightDp by remember { mutableIntStateOf(initialAd?.heightDp ?: 120) }
     var isActive by remember { mutableStateOf(initialAd?.isActive ?: true) }
+    var durationUnit by remember {
+        mutableStateOf(AdDurationUnit.fromName(initialAd?.durationUnit ?: AdDurationUnit.UNLIMITED.name))
+    }
+    var durationValueText by remember {
+        mutableStateOf(
+            if ((initialAd?.durationValue ?: 0) > 0) initialAd!!.durationValue.toString() else "24"
+        )
+    }
+    var resetTimerFromNow by remember { mutableStateOf(initialAd == null) }
     var showHtmlPreview by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
@@ -125,9 +143,9 @@ fun AdminAdEditorDialog(
                 ) {
                     Text(
                         text = if (initialAd == null) {
-                            PortalText.tr(language, "Neue Werbung platzieren", "Разместить рекламу")
+                            PortalText.tr(language, "Додати рекламу", "Neue Werbung", "Add Ad Placement", "הוסף פרסומת", "Ajouter une pub", "Добавить рекламу")
                         } else {
-                            PortalText.tr(language, "Werbung bearbeiten", "Редактировать рекламу")
+                            PortalText.tr(language, "Редагувати рекламу", "Werbung bearbeiten", "Edit Ad Placement", "ערוך פרסומת", "Modifier la pub", "Редактировать рекламу")
                         },
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -145,7 +163,7 @@ fun AdminAdEditorDialog(
                         title = it
                         validationError = null
                     },
-                    label = { Text(PortalText.tr(language, "Name der Anzeige *", "Название рекламы *")) },
+                    label = { Text(PortalText.tr(language, "Назва реклами *", "Name der Anzeige *", "Ad Name *", "שם המודעה *", "Nom de l'annonce *", "Название рекламы *")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -154,14 +172,20 @@ fun AdminAdEditorDialog(
                 )
 
                 Text(
-                    text = PortalText.tr(language, "Werbeformat", "Формат рекламы"),
+                    text = PortalText.tr(language, "Формат реклами", "Werbeformat", "Ad Format", "פורמט פרסומת", "Format", "Формат рекламы"),
                     style = MaterialTheme.typography.labelLarge
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     AdType.entries.forEach { type ->
                         FilterChip(
                             selected = adType == type,
-                            onClick = { adType = type },
+                            onClick = {
+                                adType = type
+                                validationError = null
+                            },
                             label = { Text(type.label(language)) },
                             modifier = Modifier.testTag("ad_type_chip_${type.name}")
                         )
@@ -169,7 +193,7 @@ fun AdminAdEditorDialog(
                 }
 
                 Text(
-                    text = PortalText.tr(language, "Platzierung (Slot)", "Место размещения"),
+                    text = PortalText.tr(language, "Місце розміщення", "Platzierung (Slot)", "Placement Slot", "מיקום", "Emplacement", "Место размещения"),
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -185,141 +209,249 @@ fun AdminAdEditorDialog(
                     }
                 }
 
-                Text(
-                    text = PortalText.tr(language, "Banner-Höhe (dp)", "Высота баннера (dp)"),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(96, 120, 160, 240).forEach { h ->
-                        FilterChip(
-                            selected = heightDp == h,
-                            onClick = { heightDp = h },
-                            label = { Text("${h}dp") }
-                        )
-                    }
-                }
-
-                if (adType == AdType.IMAGE_BANNER) {
-                    DealMediaImage(
-                        imageUri = imageUri,
-                        contentDescription = stringResource(R.string.cd_ad_banner),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(heightDp.coerceIn(80, 180).dp)
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(PortalText.tr(language, "Bild wählen", "Выбрать картинку"))
-                        }
-                        OutlinedButton(
-                            onClick = { imageUri = "drawable:img_ad_banner_de" },
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("DE Banner")
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = imageUri,
-                        onValueChange = { imageUri = it },
-                        label = { Text(PortalText.tr(language, "Bild-URL", "URL картинки")) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = targetUrl,
-                        onValueChange = { targetUrl = it },
-                        label = { Text(PortalText.tr(language, "Ziel-Link (https://...)", "Целевая ссылка (https://...)")) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                when (adType) {
+                    AdType.IMAGE_BANNER -> {
                         Text(
-                            text = PortalText.tr(language, "HTML-Werbecode (DE/Web)", "HTML-код рекламы (немецкий/веб)"),
+                            text = PortalText.tr(language, "Висота (dp)", "Höhe (dp)", "Height (dp)", "גובה (dp)", "Hauteur (dp)", "Высота (dp)"),
                             style = MaterialTheme.typography.labelLarge
                         )
-                        TextButton(
-                            onClick = {
-                                htmlCode = DEFAULT_GERMAN_HTML_AD_SNIPPET
-                                showHtmlPreview = true
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(96, 120, 160, 240).forEach { h ->
+                                FilterChip(
+                                    selected = heightDp == h,
+                                    onClick = { heightDp = h },
+                                    label = { Text("${h}dp") }
+                                )
                             }
-                        ) {
-                            Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(PortalText.tr(language, "DE-Vorlage", "Шаблон DE"))
                         }
-                    }
 
-                    OutlinedTextField(
-                        value = htmlCode,
-                        onValueChange = {
-                            htmlCode = it
-                            validationError = null
-                        },
-                        placeholder = {
-                            Text("<a href=\"https://...\">...</a>")
-                        },
-                        minLines = 5,
-                        maxLines = 10,
-                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("editor_ad_html_code")
-                    )
+                        DealMediaImage(
+                            imageUri = imageUri,
+                            contentDescription = stringResource(R.string.cd_ad_banner),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(heightDp.coerceIn(80, 180).dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
 
-                    OutlinedButton(
-                        onClick = { showHtmlPreview = !showHtmlPreview },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            if (showHtmlPreview) {
-                                PortalText.tr(language, "Vorschau ausblenden", "Скрыть предпросмотр")
-                            } else {
-                                PortalText.tr(language, "HTML-Vorschau testen", "Предпросмотр HTML-кода")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(PortalText.tr(language, "З галереї", "Bild wählen", "Pick image", "בחר תמונה", "Image", "Картинка"))
                             }
+                            OutlinedButton(
+                                onClick = { imageUri = "drawable:img_ad_banner_de" },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("DE Banner")
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = imageUri,
+                            onValueChange = { imageUri = it },
+                            label = { Text("Image URL") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = targetUrl,
+                            onValueChange = { targetUrl = it },
+                            label = { Text("Target URL (https://...)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
-                    if (showHtmlPreview && htmlCode.isNotBlank()) {
-                        Surface(
+                    AdType.TEXT_AD -> {
+                        OutlinedTextField(
+                            value = textHeadline,
+                            onValueChange = {
+                                textHeadline = it
+                                validationError = null
+                            },
+                            label = {
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Заголовок текстової реклами *",
+                                        de = "Text-Überschrift *",
+                                        en = "Text Ad Headline *",
+                                        he = "כותרת מודעת טקסט *",
+                                        fr = "Titre de l'annonce *",
+                                        ru = "Заголовок текстовой рекламы *"
+                                    )
+                                )
+                            },
+                            singleLine = true,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("editor_text_ad_headline")
+                        )
+
+                        OutlinedTextField(
+                            value = textBody,
+                            onValueChange = { textBody = it },
+                            label = {
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Основний текст оголошення",
+                                        de = "Anzeigentext",
+                                        en = "Ad Copy / Description",
+                                        he = "תוכן המודעה",
+                                        fr = "Texte de l'annonce",
+                                        ru = "Текст объявления"
+                                    )
+                                )
+                            },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("editor_text_ad_body")
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = textCtaLabel,
+                                onValueChange = { textCtaLabel = it },
+                                label = { Text(PortalText.tr(language, "Текст кнопки", "Button-Text", "CTA Label", "טקסט כפתור", "Bouton", "Кнопка")) },
+                                placeholder = { Text("Детальніше →") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = targetUrl,
+                                onValueChange = { targetUrl = it },
+                                label = { Text("Link (https://...)") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Text(
+                            text = PortalText.tr(language, "Стиль картки", "Stil / Farbe", "Card Style", "סגנון כרטיס", "Couleur", "Стиль карточки"),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "CORAL" to "Coral",
+                                "EMERALD" to "Emerald",
+                                "GOLD" to "Gold",
+                                "UKRAINE" to "UA 🇺🇦"
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = textAccentColor == key,
+                                    onClick = { textAccentColor = key },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+
+                        if (textHeadline.isNotBlank() || textBody.isNotBlank()) {
+                            TextAdBannerView(
+                                headline = textHeadline.ifBlank { title.ifBlank { "Preview" } },
+                                body = textBody,
+                                ctaLabel = textCtaLabel,
+                                accentKey = textAccentColor,
+                                targetUrl = targetUrl,
+                                language = language,
+                                onClick = {}
+                            )
+                        }
+                    }
+
+                    AdType.HTML_CODE -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "HTML-Code (DE/Web)",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            TextButton(
+                                onClick = {
+                                    htmlCode = DEFAULT_GERMAN_HTML_AD_SNIPPET
+                                    showHtmlPreview = true
+                                }
+                            ) {
+                                Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("DE Template")
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = htmlCode,
+                            onValueChange = {
+                                htmlCode = it
+                                validationError = null
+                            },
+                            placeholder = { Text("<a href=\"https://...\">...</a>") },
+                            minLines = 5,
+                            maxLines = 10,
+                            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("editor_ad_html_code")
+                        )
+
+                        OutlinedButton(
+                            onClick = { showHtmlPreview = !showHtmlPreview },
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            HtmlAdBannerView(
-                                htmlSnippet = htmlCode,
-                                heightDp = heightDp.coerceIn(72, 260),
-                                language = language,
-                                onLinkClicked = {},
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(6.dp)
+                            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (showHtmlPreview) {
+                                    PortalText.tr(language, "Сховати прев'ю", "Vorschau ausblenden", "Hide preview", "הסתר תצוגה", "Masquer", "Скрыть предпросмотр")
+                                } else {
+                                    PortalText.tr(language, "Перевірити HTML", "HTML-Vorschau", "Preview HTML", "תצוגה מקדימה", "Aperçu HTML", "Предпросмотр HTML")
+                                }
                             )
+                        }
+
+                        if (showHtmlPreview && htmlCode.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                HtmlAdBannerView(
+                                    htmlSnippet = htmlCode,
+                                    heightDp = heightDp.coerceIn(72, 260),
+                                    language = language,
+                                    onLinkClicked = {},
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -329,15 +461,90 @@ fun AdminAdEditorDialog(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(PortalText.tr(language, "Anzeige aktiv", "Реклама активна"))
-                        Switch(checked = isActive, onCheckedChange = { isActive = it })
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(PortalText.tr(language, "Реклама активна (вкл/викл)", "Anzeige aktiv (Ein/Aus)", "Ad Active (Manual On/Off)", "מודעה פעילה (ידני)", "Active (On/Off)", "Реклама активна (вкл/выкл)"))
+                            Switch(
+                                checked = isActive,
+                                onCheckedChange = { isActive = it },
+                                modifier = Modifier.testTag("editor_ad_active_switch")
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Rounded.Timer, contentDescription = null, tint = EmeraldSecondary, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Таймер показу (хв / год / міс / роки)",
+                                    de = "Laufzeit-Timer (Min / Std / Mon / Jahre)",
+                                    en = "Display Timer (Min / Hours / Months / Years)",
+                                    he = "טיימר תצוגה (דקות / שעות / חודשים / שנים)",
+                                    fr = "Minuteur d'affichage (Min / Heures / Mois / Ans)",
+                                    ru = "Таймер показа (минуты / часы / месяцы / годы)"
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = EmeraldSecondary
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AdDurationUnit.entries.forEach { unit ->
+                                FilterChip(
+                                    selected = durationUnit == unit,
+                                    onClick = {
+                                        durationUnit = unit
+                                        resetTimerFromNow = true
+                                    },
+                                    label = { Text(unit.label(language)) },
+                                    modifier = Modifier.testTag("ad_duration_unit_${unit.name}")
+                                )
+                            }
+                        }
+
+                        if (durationUnit != AdDurationUnit.UNLIMITED) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = durationValueText,
+                                    onValueChange = {
+                                        durationValueText = it.filter { ch -> ch.isDigit() }.take(5)
+                                        resetTimerFromNow = true
+                                    },
+                                    label = {
+                                        Text(PortalText.tr(language, "Кількість", "Dauer", "Amount", "כמות", "Durée", "Количество"))
+                                    },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("editor_ad_duration_value")
+                                )
+                                if (initialAd != null) {
+                                    FilterChip(
+                                        selected = resetTimerFromNow,
+                                        onClick = { resetTimerFromNow = !resetTimerFromNow },
+                                        label = {
+                                            Text(PortalText.tr(language, "Відлік з зараз", "Ab jetzt", "Restart now", "התחל מעכשיו", "Dès maintenant", "Заново сейчас"))
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -354,18 +561,52 @@ fun AdminAdEditorDialog(
                         if (title.isBlank()) {
                             validationError = PortalText.tr(
                                 language,
-                                "Bitte Namen der Anzeige eingeben.",
-                                "Укажите название рекламы."
+                                uk = "Вкажіть назву реклами.",
+                                de = "Bitte Namen eingeben.",
+                                en = "Please enter ad name.",
+                                he = "נא להזין שם מודעה.",
+                                fr = "Entrez un nom d'annonce.",
+                                ru = "Укажите название рекламы."
                             )
                             return@Button
                         }
                         if (adType == AdType.HTML_CODE && htmlCode.isBlank()) {
                             validationError = PortalText.tr(
                                 language,
-                                "Bitte HTML-Werbecode einfügen.",
-                                "Вставьте HTML-код рекламы."
+                                uk = "Вставте HTML-код реклами.",
+                                de = "Bitte HTML-Code einfügen.",
+                                en = "Please enter HTML code.",
+                                he = "נא להזין קוד HTML.",
+                                fr = "Entrez le code HTML.",
+                                ru = "Вставьте HTML-код рекламы."
                             )
                             return@Button
+                        }
+                        if (adType == AdType.TEXT_AD && textHeadline.isBlank()) {
+                            validationError = PortalText.tr(
+                                language,
+                                uk = "Введіть заголовок текстової реклами.",
+                                de = "Bitte Text-Überschrift eingeben.",
+                                en = "Please enter a text ad headline.",
+                                he = "נא להזין כותרת למודעת הטקסט.",
+                                fr = "Entrez un titre pour l'annonce.",
+                                ru = "Введите заголовок текстовой рекламы."
+                            )
+                            return@Button
+                        }
+                        val now = System.currentTimeMillis()
+                        val parsedDuration = if (durationUnit == AdDurationUnit.UNLIMITED) {
+                            0
+                        } else {
+                            (durationValueText.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        }
+                        val computedExpiresAt = when {
+                            durationUnit == AdDurationUnit.UNLIMITED -> null
+                            initialAd == null || resetTimerFromNow ||
+                                initialAd.durationUnit != durationUnit.name ||
+                                initialAd.durationValue != parsedDuration ->
+                                durationUnit.computeExpiresAt(now, parsedDuration)
+                            else -> initialAd.expiresAtMillis
                         }
                         onSave(
                             AdPlacementEntity(
@@ -376,10 +617,17 @@ fun AdminAdEditorDialog(
                                 imageUri = imageUri.trim(),
                                 targetUrl = targetUrl.trim(),
                                 htmlCode = htmlCode,
+                                textHeadline = textHeadline.trim(),
+                                textBody = textBody.trim(),
+                                textCtaLabel = textCtaLabel.trim(),
+                                textAccentColor = textAccentColor,
                                 heightDp = heightDp,
                                 isActive = isActive,
+                                durationValue = parsedDuration,
+                                durationUnit = durationUnit.name,
+                                expiresAtMillis = computedExpiresAt,
                                 clicksCount = initialAd?.clicksCount ?: 0,
-                                createdAt = initialAd?.createdAt ?: System.currentTimeMillis()
+                                createdAt = initialAd?.createdAt ?: now
                             )
                         )
                     },
@@ -391,7 +639,7 @@ fun AdminAdEditorDialog(
                         .testTag("save_ad_button")
                 ) {
                     Text(
-                        text = PortalText.tr(language, "Werbung speichern", "Сохранить рекламу"),
+                        text = PortalText.tr(language, "Зберегти рекламу", "Werbung speichern", "Save Ad", "שמור מודעה", "Enregistrer", "Сохранить рекламу"),
                         color = Color.White
                     )
                 }

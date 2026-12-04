@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -28,11 +30,18 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,22 +54,37 @@ import androidx.navigation.navArgument
 import com.example.data.local.AdminPreferencesRepository
 import com.example.data.local.YaHalyavaDatabase
 import com.example.data.local.YaHalyavaRepository
+import com.example.data.model.DealCategory
+import com.example.data.model.HOLIDAY_MODE_AUTO
+import com.example.data.model.HolidayTheme
+import com.example.data.model.ThemeMode
 import com.example.ui.PortalText
 import com.example.ui.YaHalyavaViewModel
+import com.example.ui.components.HolidayVisualOverlay
+import com.example.ui.components.PortalMenuSheet
+import com.example.ui.screens.AdPricingAndOrderScreen
 import com.example.ui.screens.AdminAuthScreen
 import com.example.ui.screens.AdminDashboardScreen
+import com.example.ui.screens.AdvertiserCabinetScreen
 import com.example.ui.screens.DealDetailScreen
+import com.example.ui.screens.MenuItemDetailScreen
 import com.example.ui.screens.PortalHomeScreen
 import com.example.ui.screens.SavedDealsScreen
+import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
 
 object Routes {
     const val HOME = "portal_home"
     const val SAVED = "saved_deals"
     const val DETAIL = "deal_detail/{dealId}"
+    const val MENU_DETAIL = "menu_detail/{menuId}"
     const val ADMIN = "admin_panel"
+    const val AD_PRICING = "ad_pricing"
+    const val ADVERTISER_CABINET = "advertiser_cabinet"
+    const val USER_CABINET = "user_cabinet"
 
     fun detail(dealId: Long): String = "deal_detail/$dealId"
+    fun menuDetail(menuId: Long): String = "menu_detail/$menuId"
 }
 
 class MainActivity : ComponentActivity() {
@@ -69,40 +93,104 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val db = YaHalyavaDatabase.getInstance(applicationContext)
-        val repository = YaHalyavaRepository(db.dealDao(), db.adPlacementDao())
+        val repository = YaHalyavaRepository(
+            db.dealDao(),
+            db.adPlacementDao(),
+            db.menuDao(),
+            db.advertisingDao(),
+            db.socialChannelDao(),
+            db.userCommunityDao()
+        )
         val adminPrefs = AdminPreferencesRepository(applicationContext)
 
         setContent {
-            YaHalyavaTheme {
-                val vm: YaHalyavaViewModel = viewModel(
-                    factory = YaHalyavaViewModel.Factory(repository, adminPrefs)
-                )
-                YaHalyavaApp(viewModel = vm)
+            val vm: YaHalyavaViewModel = viewModel(
+                factory = YaHalyavaViewModel.Factory(repository, adminPrefs)
+            )
+            val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            val language by vm.language.collectAsStateWithLifecycle()
+            val activeHoliday by vm.activeHoliday.collectAsStateWithLifecycle()
+
+            val isDarkTheme = when (themeMode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                YaHalyavaTheme(
+                    darkTheme = isDarkTheme,
+                    activeHoliday = activeHoliday
+                ) {
+                    YaHalyavaApp(
+                        viewModel = vm,
+                        isDarkTheme = isDarkTheme
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
+fun YaHalyavaApp(
+    viewModel: YaHalyavaViewModel,
+    isDarkTheme: Boolean
+) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val language by viewModel.language.collectAsStateWithLifecycle()
-    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val activeHoliday by viewModel.activeHoliday.collectAsStateWithLifecycle()
+    val holidayEffectsEnabled by viewModel.holidayEffectsEnabled.collectAsStateWithLifecycle()
+    val holidayOverrideMode by viewModel.holidayOverrideMode.collectAsStateWithLifecycle()
+    val jokeIndex by viewModel.jokeIndex.collectAsStateWithLifecycle()
+    val humorAutoRotate by viewModel.humorAutoRotate.collectAsStateWithLifecycle()
+    val humorIntervalSeconds by viewModel.humorIntervalSeconds.collectAsStateWithLifecycle()
+    val selectedCategoryKey by viewModel.selectedCategoryKey.collectAsStateWithLifecycle()
+    val visibleCategoryButtons by viewModel.visibleCategoryButtons.collectAsStateWithLifecycle()
+    val visibleMenuItems by viewModel.visibleMenuItems.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val filteredDeals by viewModel.filteredDeals.collectAsStateWithLifecycle()
     val featuredDeals by viewModel.featuredDeals.collectAsStateWithLifecycle()
     val bookmarkedDeals by viewModel.bookmarkedDeals.collectAsStateWithLifecycle()
     val activeAds by viewModel.activeAds.collectAsStateWithLifecycle()
+    val activePricingPlans by viewModel.activePricingPlans.collectAsStateWithLifecycle()
+    val currentAdvertiser by viewModel.currentAdvertiser.collectAsStateWithLifecycle()
+    val advertiserOrders by viewModel.advertiserOrders.collectAsStateWithLifecycle()
+    val advertiserAuthErrorKey by viewModel.advertiserAuthErrorKey.collectAsStateWithLifecycle()
+    val advertiserRecoveryState by viewModel.advertiserRecoveryState.collectAsStateWithLifecycle()
 
     val isAdminAuthenticated by viewModel.isAdminAuthenticated.collectAsStateWithLifecycle()
+    val sessionRemainingSeconds by viewModel.sessionRemainingSeconds.collectAsStateWithLifecycle()
+    val defaultSessionMinutes by viewModel.defaultSessionMinutes.collectAsStateWithLifecycle()
     val adminEmail by viewModel.adminEmail.collectAsStateWithLifecycle()
     val authErrorKey by viewModel.authErrorKey.collectAsStateWithLifecycle()
     val recoveryState by viewModel.recoveryState.collectAsStateWithLifecycle()
     val allDealsAdmin by viewModel.allDealsForAdmin.collectAsStateWithLifecycle()
     val allAdsAdmin by viewModel.allAdsForAdmin.collectAsStateWithLifecycle()
+    val allPricingPlansAdmin by viewModel.allPricingPlansForAdmin.collectAsStateWithLifecycle()
+    val allAdOrdersAdmin by viewModel.allAdOrdersForAdmin.collectAsStateWithLifecycle()
+    val allMenuItemsAdmin by viewModel.allMenuItemsForAdmin.collectAsStateWithLifecycle()
+    val allCategoryButtonsAdmin by viewModel.allCategoryButtonsForAdmin.collectAsStateWithLifecycle()
+    val visibleSocialChannels by viewModel.visibleSocialChannels.collectAsStateWithLifecycle()
+    val allSocialChannelsAdmin by viewModel.allSocialChannelsForAdmin.collectAsStateWithLifecycle()
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val currentUserSubmissions by viewModel.currentUserSubmissions.collectAsStateWithLifecycle()
+    val activeGiveaways by viewModel.activeGiveaways.collectAsStateWithLifecycle()
+    val allGiveawayEntries by viewModel.allGiveawayEntries.collectAsStateWithLifecycle()
+    val allUsersAdmin by viewModel.allUsersForAdmin.collectAsStateWithLifecycle()
+    val allSubmissionsAdmin by viewModel.allSubmissionsForAdmin.collectAsStateWithLifecycle()
+    val allGiveawaysAdmin by viewModel.allGiveawaysForAdmin.collectAsStateWithLifecycle()
+    val userAuthErrorKey by viewModel.userAuthErrorKey.collectAsStateWithLifecycle()
+    val userRecoveryState by viewModel.userRecoveryState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+
+    var showMenuSheet by rememberSaveable { mutableStateOf(false) }
+    var homeScrollSignal by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
@@ -115,6 +203,21 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showTopLevelNav = currentRoute in listOf(Routes.HOME, Routes.SAVED, Routes.ADMIN)
+
+    val navHomeLabel = PortalText.tr(language, "Шара", "Deals", "Deals", "מבצעים", "Offres", "Акции")
+    val navSavedLabel = PortalText.tr(language, "Скарбничка", "Gemerkte", "Saved", "שמורים", "Favoris", "Избранное")
+    val navMenuLabel = PortalText.tr(language, "Меню", "Menü", "Menu", "תפריט", "Menu", "Меню")
+    val navAdminLabel = PortalText.tr(language, "Адмінка", "Admin", "Admin", "ניהול", "Admin", "Админ")
+
+    fun goHomeAndReset() {
+        showMenuSheet = false
+        viewModel.goHomeResetFilters()
+        homeScrollSignal += 1
+        navController.navigate(Routes.HOME) {
+            popUpTo(Routes.HOME) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 720.dp
@@ -130,25 +233,21 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         NavigationBarItem(
-                            selected = currentRoute == Routes.HOME,
-                            onClick = {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.HOME) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
+                            selected = !showMenuSheet && currentRoute == Routes.HOME,
+                            onClick = { goHomeAndReset() },
                             icon = {
                                 Icon(
                                     imageVector = if (currentRoute == Routes.HOME) Icons.Rounded.Home else Icons.Outlined.Home,
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(PortalText.tr(language, "Deals", "Акции")) },
+                            label = { Text(navHomeLabel) },
                             modifier = Modifier.testTag("nav_home")
                         )
                         NavigationBarItem(
-                            selected = currentRoute == Routes.SAVED,
+                            selected = !showMenuSheet && currentRoute == Routes.SAVED,
                             onClick = {
+                                showMenuSheet = false
                                 navController.navigate(Routes.SAVED) {
                                     popUpTo(Routes.HOME) { inclusive = false }
                                     launchSingleTop = true
@@ -160,12 +259,25 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(PortalText.tr(language, "Gemerkte", "Избранное")) },
+                            label = { Text(navSavedLabel) },
                             modifier = Modifier.testTag("nav_saved")
                         )
                         NavigationBarItem(
-                            selected = currentRoute == Routes.ADMIN,
+                            selected = showMenuSheet,
+                            onClick = { showMenuSheet = true },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Menu,
+                                    contentDescription = navMenuLabel
+                                )
+                            },
+                            label = { Text(navMenuLabel) },
+                            modifier = Modifier.testTag("nav_menu")
+                        )
+                        NavigationBarItem(
+                            selected = !showMenuSheet && currentRoute == Routes.ADMIN,
                             onClick = {
+                                showMenuSheet = false
                                 navController.navigate(Routes.ADMIN) {
                                     popUpTo(Routes.HOME) { inclusive = false }
                                     launchSingleTop = true
@@ -177,7 +289,7 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                                     contentDescription = null
                                 )
                             },
-                            label = { Text("Admin") },
+                            label = { Text(navAdminLabel) },
                             modifier = Modifier.testTag("nav_admin")
                         )
                     }
@@ -194,24 +306,20 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         NavigationRailItem(
-                            selected = currentRoute == Routes.HOME,
-                            onClick = {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.HOME) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
+                            selected = !showMenuSheet && currentRoute == Routes.HOME,
+                            onClick = { goHomeAndReset() },
                             icon = {
                                 Icon(
                                     imageVector = if (currentRoute == Routes.HOME) Icons.Rounded.Home else Icons.Outlined.Home,
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(PortalText.tr(language, "Deals", "Акции")) }
+                            label = { Text(navHomeLabel) }
                         )
                         NavigationRailItem(
-                            selected = currentRoute == Routes.SAVED,
+                            selected = !showMenuSheet && currentRoute == Routes.SAVED,
                             onClick = {
+                                showMenuSheet = false
                                 navController.navigate(Routes.SAVED) {
                                     popUpTo(Routes.HOME) { inclusive = false }
                                     launchSingleTop = true
@@ -223,11 +331,23 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(PortalText.tr(language, "Gemerkte", "Избранное")) }
+                            label = { Text(navSavedLabel) }
                         )
                         NavigationRailItem(
-                            selected = currentRoute == Routes.ADMIN,
+                            selected = showMenuSheet,
+                            onClick = { showMenuSheet = true },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Menu,
+                                    contentDescription = navMenuLabel
+                                )
+                            },
+                            label = { Text(navMenuLabel) }
+                        )
+                        NavigationRailItem(
+                            selected = !showMenuSheet && currentRoute == Routes.ADMIN,
                             onClick = {
+                                showMenuSheet = false
                                 navController.navigate(Routes.ADMIN) {
                                     popUpTo(Routes.HOME) { inclusive = false }
                                     launchSingleTop = true
@@ -239,7 +359,7 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                                     contentDescription = null
                                 )
                             },
-                            label = { Text("Admin") }
+                            label = { Text(navAdminLabel) }
                         )
                     }
                 }
@@ -252,13 +372,20 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                     composable(Routes.HOME) {
                         PortalHomeScreen(
                             language = language,
-                            selectedCategory = selectedCategory,
+                            isDarkTheme = isDarkTheme,
+                            jokeIndex = jokeIndex,
+                            humorAutoRotate = humorAutoRotate,
+                            humorIntervalSeconds = humorIntervalSeconds,
+                            selectedCategoryKey = selectedCategoryKey,
+                            categoryButtons = visibleCategoryButtons,
                             searchQuery = searchQuery,
                             deals = filteredDeals,
                             featuredDeals = featuredDeals,
                             activeAds = activeAds,
-                            onToggleLanguage = viewModel::toggleLanguage,
-                            onCategorySelected = viewModel::selectCategory,
+                            onSelectLanguage = viewModel::setLanguage,
+                            onToggleTheme = { viewModel.toggleTheme(isDarkTheme) },
+                            onNextJoke = viewModel::nextJoke,
+                            onCategoryKeySelected = viewModel::selectCategoryKey,
                             onSearchQueryChange = viewModel::updateSearchQuery,
                             onDealClick = { deal ->
                                 navController.navigate(Routes.detail(deal.id))
@@ -270,7 +397,27 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                                     launchSingleTop = true
                                 }
                             },
-                            onShowMessage = viewModel::postStatusMessage
+                            onOpenAdPricing = {
+                                navController.navigate(Routes.AD_PRICING) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenAdvertiserCabinet = {
+                                navController.navigate(Routes.ADVERTISER_CABINET) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onShowMessage = viewModel::postStatusMessage,
+                            homeScrollSignal = homeScrollSignal,
+                            socialChannels = visibleSocialChannels,
+                            activeHoliday = activeHoliday,
+                            isHolidayAutoMode = holidayOverrideMode == HOLIDAY_MODE_AUTO,
+                            currentUser = currentUser,
+                            onOpenUserCabinet = {
+                                navController.navigate(Routes.USER_CABINET) {
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
 
@@ -301,7 +448,102 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                             onViewRecorded = viewModel::recordDealView,
                             onBookmarkToggle = viewModel::toggleBookmark,
                             onAdClick = { ad -> viewModel.recordAdClick(ad.id) },
-                            onShowMessage = viewModel::postStatusMessage
+                            onShowMessage = viewModel::postStatusMessage,
+                            socialChannels = visibleSocialChannels
+                        )
+                    }
+
+                    composable(
+                        route = Routes.MENU_DETAIL,
+                        arguments = listOf(navArgument("menuId") { type = NavType.LongType })
+                    ) { backStackEntry ->
+                        val menuId = backStackEntry.arguments?.getLong("menuId") ?: 0L
+                        val menuItem by viewModel.observeMenuItem(menuId)
+                            .collectAsStateWithLifecycle(initialValue = null)
+                        MenuItemDetailScreen(
+                            menuItem = menuItem,
+                            language = language,
+                            onBack = { navController.popBackStack() },
+                            onShowMessage = viewModel::postStatusMessage,
+                            socialChannels = visibleSocialChannels
+                        )
+                    }
+
+                    composable(Routes.AD_PRICING) {
+                        AdPricingAndOrderScreen(
+                            language = language,
+                            plans = activePricingPlans,
+                            currentAdvertiser = currentAdvertiser,
+                            onBack = { navController.popBackStack() },
+                            onOpenAdvertiserCabinet = {
+                                navController.navigate(Routes.ADVERTISER_CABINET) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onSubmitOrder = { plan, cur, adTitle, head, body, url, img, onDone ->
+                                viewModel.submitAdOrder(plan, cur, adTitle, head, body, url, img) { ok ->
+                                    onDone(ok)
+                                    if (ok) {
+                                        navController.navigate(Routes.ADVERTISER_CABINET) {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(Routes.ADVERTISER_CABINET) {
+                        AdvertiserCabinetScreen(
+                            language = language,
+                            currentAdvertiser = currentAdvertiser,
+                            orders = advertiserOrders,
+                            authErrorKey = advertiserAuthErrorKey,
+                            recoveryState = advertiserRecoveryState,
+                            onLogin = viewModel::loginAdvertiser,
+                            onRegister = viewModel::registerAdvertiser,
+                            onLogout = viewModel::logoutAdvertiser,
+                            onClearAuthError = viewModel::clearAdvertiserAuthError,
+                            onStartRecovery = viewModel::startAdvertiserRecovery,
+                            onConfirmRecovery = viewModel::confirmAdvertiserRecovery,
+                            onResetRecovery = viewModel::resetAdvertiserRecoveryState,
+                            onOpenAdPricing = {
+                                navController.navigate(Routes.AD_PRICING) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.USER_CABINET) {
+                        UserCabinetScreen(
+                            language = language,
+                            currentUser = currentUser,
+                            userSubmissions = currentUserSubmissions,
+                            activeGiveaways = activeGiveaways,
+                            allGiveawayEntries = allGiveawayEntries,
+                            latestDeals = filteredDeals,
+                            authErrorKey = userAuthErrorKey,
+                            recoveryState = userRecoveryState,
+                            onLogin = viewModel::loginUser,
+                            onRegister = viewModel::registerUser,
+                            onLogout = viewModel::logoutUser,
+                            onClearAuthError = viewModel::clearUserAuthError,
+                            onStartRecovery = viewModel::startUserRecovery,
+                            onConfirmRecovery = viewModel::confirmUserRecovery,
+                            onResetRecovery = viewModel::resetUserRecoveryState,
+                            onUpdateProfile = viewModel::updateUserProfile,
+                            onClaimDailyCheckIn = viewModel::claimDailyUserCheckIn,
+                            onRecordInviteReward = viewModel::recordUserInviteReward,
+                            onSaveSubmission = viewModel::saveOwnSubmission,
+                            onDeleteSubmission = viewModel::deleteOwnSubmission,
+                            onJoinGiveaway = viewModel::joinGiveaway,
+                            onOpenDeal = { deal ->
+                                navController.navigate(Routes.detail(deal.id))
+                            },
+                            onShowMessage = viewModel::postStatusMessage,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
@@ -317,37 +559,133 @@ fun YaHalyavaApp(viewModel: YaHalyavaViewModel) {
                                 onStartRecovery = viewModel::startPasswordRecovery,
                                 onConfirmRecovery = viewModel::confirmPasswordRecovery,
                                 onResetRecovery = viewModel::resetRecoveryState,
-                                onBack = {
-                                    navController.navigate(Routes.HOME) {
-                                        popUpTo(Routes.HOME) { inclusive = true }
-                                    }
-                                }
+                                onBack = { goHomeAndReset() }
                             )
                         } else {
                             AdminDashboardScreen(
                                 language = language,
+                                themeMode = themeMode,
                                 adminEmail = adminEmail,
+                                sessionRemainingSeconds = sessionRemainingSeconds,
+                                defaultSessionMinutes = defaultSessionMinutes,
+                                humorAutoRotate = humorAutoRotate,
+                                humorIntervalSeconds = humorIntervalSeconds,
                                 deals = allDealsAdmin,
                                 ads = allAdsAdmin,
-                                onBackToPortal = {
-                                    navController.navigate(Routes.HOME) {
-                                        popUpTo(Routes.HOME) { inclusive = true }
-                                    }
+                                pricingPlans = allPricingPlansAdmin,
+                                adOrders = allAdOrdersAdmin,
+                                menuItems = allMenuItemsAdmin,
+                                categoryButtons = allCategoryButtonsAdmin,
+                                socialChannels = allSocialChannelsAdmin,
+                                onBackToPortal = { goHomeAndReset() },
+                                onLogout = {
+                                    viewModel.logoutAdmin(reasonExpired = false)
+                                    goHomeAndReset()
                                 },
-                                onLogout = viewModel::logoutAdmin,
+                                onExtendSession = viewModel::extendAdminSession,
+                                onSetSessionUnlimited = viewModel::setSessionUnlimited,
+                                onSetDefaultSessionDuration = viewModel::setDefaultSessionDuration,
+                                onSetHumorAutoRotate = viewModel::setHumorAutoRotate,
+                                onSetHumorIntervalSeconds = viewModel::setHumorIntervalSeconds,
+                                onSyncYarPrint = viewModel::syncYarPrintNow,
                                 onSetLanguage = viewModel::setLanguage,
+                                onSetThemeMode = viewModel::setThemeMode,
                                 onSaveDeal = viewModel::saveDeal,
                                 onDeleteDeal = viewModel::deleteDeal,
                                 onSaveAd = viewModel::saveAd,
                                 onDeleteAd = viewModel::deleteAd,
+                                onSavePricingPlan = viewModel::savePricingPlan,
+                                onDeletePricingPlan = viewModel::deletePricingPlan,
+                                onApproveAdOrder = viewModel::approveAdOrder,
+                                onUpdateAdOrder = viewModel::updateAdOrder,
+                                onApproveEditedAdOrder = viewModel::approveEditedAdOrder,
+                                onRejectAdOrder = viewModel::rejectAdOrder,
+                                onSaveMenuItem = viewModel::saveMenuItem,
+                                onDeleteMenuItem = viewModel::deleteMenuItem,
+                                onSaveCategoryButton = viewModel::saveCategoryButton,
+                                onDeleteCustomCategoryButton = viewModel::deleteCustomCategoryButton,
+                                onSaveSocialChannel = viewModel::saveSocialChannel,
+                                onDeleteSocialChannel = viewModel::deleteSocialChannel,
                                 onChangePassword = viewModel::changeAdminPassword,
                                 onUpdateEmail = viewModel::updateAdminEmail,
-                                onShowMessage = viewModel::postStatusMessage
+                                onShowMessage = viewModel::postStatusMessage,
+                                holidayEffectsEnabled = holidayEffectsEnabled,
+                                holidayOverrideMode = holidayOverrideMode,
+                                activeHoliday = activeHoliday,
+                                onSaveHolidaySettings = viewModel::saveHolidaySettings,
+                                users = allUsersAdmin,
+                                userSubmissions = allSubmissionsAdmin,
+                                giveaways = allGiveawaysAdmin,
+                                giveawayEntries = allGiveawayEntries,
+                                onAdminSaveUser = viewModel::adminSaveUser,
+                                onAdminToggleUserActive = viewModel::adminToggleUserActive,
+                                onAdminDeleteUser = viewModel::adminDeleteUser,
+                                onAdminApproveSubmission = viewModel::adminApproveAndPublishSubmission,
+                                onAdminRejectSubmission = viewModel::adminRejectSubmission,
+                                onAdminToggleSubmissionEnabled = viewModel::adminToggleSubmissionEnabled,
+                                onAdminDeleteSubmission = viewModel::adminDeleteSubmission,
+                                onAdminSaveGiveaway = viewModel::adminSaveGiveaway,
+                                onAdminDeleteGiveaway = viewModel::adminDeleteGiveaway,
+                                onAdminDrawWinner = viewModel::adminDrawGiveawayWinner
                             )
                         }
                     }
                 }
             }
+        }
+
+        if (activeHoliday != HolidayTheme.NONE) {
+            HolidayVisualOverlay(
+                holiday = activeHoliday,
+                isDarkTheme = isDarkTheme
+            )
+        }
+
+        if (showMenuSheet) {
+            PortalMenuSheet(
+                language = language,
+                menuItems = visibleMenuItems,
+                categoryButtons = visibleCategoryButtons,
+                selectedCategoryKey = selectedCategoryKey,
+                onSelectCategoryKey = { key ->
+                    viewModel.selectCategoryKey(key)
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onSearchKeyword = { keyword ->
+                    viewModel.selectCategoryKey(DealCategory.ALL.name)
+                    viewModel.updateSearchQuery(keyword)
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMenuItemDetail = { menuId ->
+                    navController.navigate(Routes.menuDetail(menuId))
+                },
+                onOpenAdmin = {
+                    navController.navigate(Routes.ADMIN) {
+                        popUpTo(Routes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAdPricing = {
+                    navController.navigate(Routes.AD_PRICING) {
+                        launchSingleTop = true
+                    }
+                },
+                onDismiss = { showMenuSheet = false },
+                socialChannels = visibleSocialChannels,
+                onShowMessage = viewModel::postStatusMessage,
+                currentUser = currentUser,
+                onOpenUserCabinet = {
+                    navController.navigate(Routes.USER_CABINET) {
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
     }
 }

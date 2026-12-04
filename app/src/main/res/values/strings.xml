@@ -13,4 +13,5 @@
     <string name="cd_edit_item">Edit item</string>
     <string name="cd_delete_item">Delete item</string>
     <string name="cd_pick_image">Pick image from gallery</string>
+    <string name="cd_close">Close</string>
 </resources>

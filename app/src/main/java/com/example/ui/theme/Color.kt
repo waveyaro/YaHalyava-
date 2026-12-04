@@ -41,3 +41,68 @@ val AmberContainerDark = Color(0xFF4F3800)
 
 val ErrorRed = Color(0xFFD32F2F)
 val ErrorRedDark = Color(0xFFEF5350)
+
+// Social Share Brand Accents
+val TelegramBlue = Color(0xFF229ED9)
+val WhatsAppGreen = Color(0xFF25D366)
+val ViberPurple = Color(0xFF7360F2)
+val FacebookBlue = Color(0xFF1877F2)
+val InstagramPink = Color(0xFFE1306C)
+val TikTokTeal = Color(0xFF00B8D4)
+val YouTubeRed = Color(0xFFFF0000)
+val XSlate = Color(0xFF334155)
+val DHiveCallGreen = Color(0xFF00A884)
+val FamilyRadioIndigo = Color(0xFF4F46E5)
+
+// Seasonal & Calendar Holiday Palettes
+val NicholasBlueLight = Color(0xFF1D4ED8)
+val NicholasBlueDark = Color(0xFF60A5FA)
+val NicholasGoldLight = Color(0xFFD97706)
+val NicholasGoldDark = Color(0xFFFBBF24)
+val NicholasContainerLight = Color(0xFFDBEAFE)
+val NicholasContainerDark = Color(0xFF1E3A5F)
+
+val ChristmasCrimsonLight = Color(0xFFB91C1C)
+val ChristmasCrimsonDark = Color(0xFFF87171)
+val ChristmasPineLight = Color(0xFF15803D)
+val ChristmasPineDark = Color(0xFF4ADE80)
+val ChristmasContainerLight = Color(0xFFFEE2E2)
+val ChristmasContainerDark = Color(0xFF5C1919)
+
+val NewYearEmeraldLight = Color(0xFF0F766E)
+val NewYearEmeraldDark = Color(0xFF2DD4BF)
+val NewYearChampagneLight = Color(0xFFB45309)
+val NewYearChampagneDark = Color(0xFFFDE047)
+val NewYearContainerLight = Color(0xFFCCFBF1)
+val NewYearContainerDark = Color(0xFF134E4A)
+
+val ValentineRoseLight = Color(0xFFBE185D)
+val ValentineRoseDark = Color(0xFFF472B6)
+val ValentineContainerLight = Color(0xFFFCE7F3)
+val ValentineContainerDark = Color(0xFF63173D)
+
+val EasterLilacLight = Color(0xFF7C3AED)
+val EasterLilacDark = Color(0xFFC084FC)
+val EasterMintLight = Color(0xFF059669)
+val EasterMintDark = Color(0xFF6EE7B7)
+val EasterContainerLight = Color(0xFFEDE9FE)
+val EasterContainerDark = Color(0xFF3B1E6D)
+
+val UkraineDayBlueLight = Color(0xFF0057B7)
+val UkraineDayBlueDark = Color(0xFF60A5FA)
+val UkraineDayGoldLight = Color(0xFFD4A000)
+val UkraineDayGoldDark = Color(0xFFFFDD00)
+val UkraineDayContainerLight = Color(0xFFE0F2FE)
+val UkraineDayContainerDark = Color(0xFF173660)
+
+val HalloweenOrangeLight = Color(0xFFEA580C)
+val HalloweenOrangeDark = Color(0xFFFB923C)
+val HalloweenPurpleLight = Color(0xFF6D28D9)
+val HalloweenPurpleDark = Color(0xFFA78BFA)
+val HalloweenContainerLight = Color(0xFFFFEDD5)
+val HalloweenContainerDark = Color(0xFF5C240B)
+
+val SnowParticleLight = Color(0xFF93C5FD)
+val SnowParticleDark = Color(0xFFFFFFFF)
+val OnDarkAccentText = Color(0xFF0F172A)
+

@@ -64,6 +64,7 @@ import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
 import com.example.ui.components.YaHalyavaLogo
+import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
@@ -123,7 +124,7 @@ fun AdminAuthScreen(
                         contentDescription = stringResource(R.string.cd_back)
                     )
                 }
-                YaHalyavaLogo(showTagline = false)
+                YaHalyavaLogo(showTagline = false, language = language)
                 Spacer(modifier = Modifier.width(48.dp))
             }
 
@@ -149,9 +150,25 @@ fun AdminAuthScreen(
                         Column {
                             Text(
                                 text = if (isRecoveryMode) {
-                                    PortalText.tr(language, "Passwort per E-Mail zurücksetzen", "Восстановление пароля по Email")
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Відновлення пароля по Email",
+                                        de = "Passwort per E-Mail zurücksetzen",
+                                        en = "Reset Password via Email",
+                                        he = "איפוס סיסמה בדוא״ל",
+                                        fr = "Réinitialiser par e-mail",
+                                        ru = "Восстановление пароля по Email"
+                                    )
                                 } else {
-                                    PortalText.tr(language, "Admin-Bereich Anmeldung", "Вход в Админ-панель")
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Вхід в Адмін-панель",
+                                        de = "Admin-Bereich Anmeldung",
+                                        en = "Admin Panel Sign In",
+                                        he = "כניסה לפאנל הניהול",
+                                        fr = "Connexion Admin",
+                                        ru = "Вход в Админ-панель"
+                                    )
                                 },
                                 style = MaterialTheme.typography.titleLarge
                             )
@@ -159,14 +176,22 @@ fun AdminAuthScreen(
                                 text = if (isRecoveryMode) {
                                     PortalText.tr(
                                         language,
-                                        "Wiederherstellungscode an Admin-E-Mail senden",
-                                        "Отправка кода восстановления на почту администратора"
+                                        uk = "Надіслати код відновлення на пошту адміна",
+                                        de = "Wiederherstellungscode an Admin-E-Mail senden",
+                                        en = "Send recovery code to admin email",
+                                        he = "שליחת קוד שחזור למייל המנהל",
+                                        fr = "Envoyer le code de récupération",
+                                        ru = "Отправка кода восстановления на почту администратора"
                                     )
                                 } else {
                                     PortalText.tr(
                                         language,
-                                        "Materialien, Deals & deutsche/HTML-Werbung verwalten",
-                                        "Управление акциями, материалами и рекламой"
+                                        uk = "Керування акціями та рекламою",
+                                        de = "Materialien, Deals & Werbung verwalten",
+                                        en = "Manage deals, text, image & HTML ads",
+                                        he = "ניהול מבצעים ופרסומות",
+                                        fr = "Gérer les offres et publicités",
+                                        ru = "Управление акциями, материалами и рекламой"
                                     )
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -182,7 +207,19 @@ fun AdminAuthScreen(
                                 emailInput = it
                                 onClearAuthError()
                             },
-                            label = { Text(PortalText.tr(language, "Admin E-Mail", "Email администратора")) },
+                            label = {
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Email адміна",
+                                        de = "Admin E-Mail",
+                                        en = "Admin Email",
+                                        he = "דוא״ל מנהל",
+                                        fr = "E-mail admin",
+                                        ru = "Email администратора"
+                                    )
+                                )
+                            },
                             placeholder = { Text(registeredEmail) },
                             leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                             singleLine = true,
@@ -199,7 +236,19 @@ fun AdminAuthScreen(
                                 passwordInput = it
                                 onClearAuthError()
                             },
-                            label = { Text(PortalText.tr(language, "Passwort", "Пароль")) },
+                            label = {
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Пароль",
+                                        de = "Passwort",
+                                        en = "Password",
+                                        he = "סיסמה",
+                                        fr = "Mot de passe",
+                                        ru = "Пароль"
+                                    )
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                             trailingIcon = {
                                 IconButton(
@@ -225,8 +274,12 @@ fun AdminAuthScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    "Ungültige E-Mail oder falsches Passwort.",
-                                    "Неверный email или пароль."
+                                    uk = "Невірний email або пароль.",
+                                    de = "Ungültige E-Mail oder falsches Passwort.",
+                                    en = "Invalid email or password.",
+                                    he = "אימייל או סיסמה שגויים.",
+                                    fr = "E-mail ou mot de passe incorrect.",
+                                    ru = "Неверный email или пароль."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
@@ -243,7 +296,15 @@ fun AdminAuthScreen(
                                 .testTag("admin_login_button")
                         ) {
                             Text(
-                                text = PortalText.tr(language, "Anmelden", "Войти в админку"),
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Увійти",
+                                    de = "Anmelden",
+                                    en = "Sign In",
+                                    he = "התחבר",
+                                    fr = "Se connecter",
+                                    ru = "Войти в админку"
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White
                             )
@@ -266,8 +327,12 @@ fun AdminAuthScreen(
                                 Text(
                                     text = PortalText.tr(
                                         language,
-                                        "Passwort vergessen?",
-                                        "Забыли пароль? Восстановить по Email"
+                                        uk = "Забули пароль? Відновити по Email",
+                                        de = "Passwort vergessen?",
+                                        en = "Forgot password?",
+                                        he = "שכחת סיסמה?",
+                                        fr = "Mot de passe oublié ?",
+                                        ru = "Забыли пароль? Восстановить по Email"
                                     ),
                                     color = CoralPrimary
                                 )
@@ -277,7 +342,19 @@ fun AdminAuthScreen(
                         OutlinedTextField(
                             value = recoveryEmailInput,
                             onValueChange = { recoveryEmailInput = it },
-                            label = { Text(PortalText.tr(language, "Registrierte E-Mail", "Email администратора")) },
+                            label = {
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Email адміністратора",
+                                        de = "Registrierte E-Mail",
+                                        en = "Registered Email",
+                                        he = "אימייל רשום",
+                                        fr = "E-mail enregistré",
+                                        ru = "Email администратора"
+                                    )
+                                )
+                            },
                             placeholder = { Text(registeredEmail) },
                             leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                             singleLine = true,
@@ -303,8 +380,12 @@ fun AdminAuthScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    "Code generieren & per E-Mail senden",
-                                    "Отправить код на почту"
+                                    uk = "Надіслати код на пошту",
+                                    de = "Code generieren & senden",
+                                    en = "Send recovery code",
+                                    he = "שלח קוד שחזור",
+                                    fr = "Envoyer le code",
+                                    ru = "Отправить код на почту"
                                 ),
                                 color = Color.White
                             )
@@ -314,25 +395,40 @@ fun AdminAuthScreen(
                             val errText = when (recoveryState.messageKey) {
                                 "EMAIL_MISMATCH" -> PortalText.tr(
                                     language,
-                                    "Diese E-Mail stimmt nicht mit dem Admin-Konto überein.",
-                                    "Указанный email не совпадает с почтой администратора."
+                                    uk = "Цей email не збігається з поштою адміна.",
+                                    de = "Diese E-Mail stimmt nicht mit dem Admin-Konto überein.",
+                                    en = "Email does not match the admin account.",
+                                    he = "האימייל אינו תואם לחשבון המנהל.",
+                                    fr = "Cet e-mail ne correspond pas au compte admin.",
+                                    ru = "Указанный email не совпадает с почтой администратора."
                                 )
                                 "INVALID_CODE" -> PortalText.tr(
                                     language,
-                                    "Der Wiederherstellungscode ist falsch.",
-                                    "Неверный код восстановления."
+                                    uk = "Невірний код відновлення.",
+                                    de = "Der Wiederherstellungscode ist falsch.",
+                                    en = "Invalid recovery code.",
+                                    he = "קוד שחזור שגוי.",
+                                    fr = "Code de récupération invalide.",
+                                    ru = "Неверный код восстановления."
                                 )
                                 "CODE_EXPIRED" -> PortalText.tr(
                                     language,
-                                    "Der Code ist abgelaufen. Bitte neu anfordern.",
-                                    "Срок кода истёк. Запросите новый код."
+                                    uk = "Термін дії коду вичерпано.",
+                                    de = "Der Code ist abgelaufen.",
+                                    en = "Recovery code expired.",
+                                    he = "פג תוקף הקוד.",
+                                    fr = "Le code a expiré.",
+                                    ru = "Срок кода истёк. Запросите новый код."
                                 )
-                                "PASSWORD_TOO_SHORT" -> PortalText.tr(
+                                else -> PortalText.tr(
                                     language,
-                                    "Neues Passwort muss mindestens 6 Zeichen lang sein.",
-                                    "Новый пароль должен содержать минимум 6 символов."
+                                    uk = "Новий пароль має бути мінімум 6 символів.",
+                                    de = "Mindestens 6 Zeichen erforderlich.",
+                                    en = "Password must be at least 6 characters.",
+                                    he = "סיסמה חייבת להכיל לפחות 6 תווים.",
+                                    fr = "6 caractères minimum requis.",
+                                    ru = "Минимум 6 символов."
                                 )
-                                else -> PortalText.tr(language, "Fehler beim Zurücksetzen.", "Ошибка восстановления.")
                             }
                             Text(
                                 text = errText,
@@ -355,11 +451,7 @@ fun AdminAuthScreen(
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
-                                                text = PortalText.tr(
-                                                    language,
-                                                    "Code für ${generated.email} erstellt (15 Min. gültig).",
-                                                    "Код создан для ${generated.email} (действует 15 мин.)."
-                                                ),
+                                                text = "${generated.email} (15 min)",
                                                 style = MaterialTheme.typography.labelLarge,
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                                             )
@@ -375,15 +467,23 @@ fun AdminAuthScreen(
                                                     mailLaunchStatus = if (launched) {
                                                         PortalText.tr(
                                                             language,
-                                                            "E-Mail-App wurde geöffnet.",
-                                                            "Почтовый клиент открыт."
+                                                            uk = "Поштовий клієнт відкрито.",
+                                                            de = "E-Mail-App geöffnet.",
+                                                            en = "Email app opened.",
+                                                            he = "אפליקציית המייל נפתחה.",
+                                                            fr = "Application e-mail ouverte.",
+                                                            ru = "Почтовый клиент открыт."
                                                         )
                                                     } else {
                                                         showLocalCodeHelper = true
                                                         PortalText.tr(
                                                             language,
-                                                            "Keine E-Mail-App auf diesem Gerät gefunden. Code wird unten angezeigt.",
-                                                            "На устройстве не найден почтовый клиент. Код показан ниже."
+                                                            uk = "Поштовий клієнт не знайдено. Код показано нижче.",
+                                                            de = "Keine E-Mail-App gefunden. Code unten sichtbar.",
+                                                            en = "No email app found. Code shown below.",
+                                                            he = "לא נמצאה אפליקציית מייל. הקוד מוצג למטה.",
+                                                            fr = "Aucune app e-mail trouvée. Code affiché ci-dessous.",
+                                                            ru = "На устройстве не найден почтовый клиент. Код показан ниже."
                                                         )
                                                     }
                                                 },
@@ -395,8 +495,12 @@ fun AdminAuthScreen(
                                                 Text(
                                                     PortalText.tr(
                                                         language,
-                                                        "E-Mail-App öffnen (mailto)",
-                                                        "Открыть почту для отправки"
+                                                        uk = "Відкрити пошту (mailto)",
+                                                        de = "E-Mail-App öffnen",
+                                                        en = "Open Email App",
+                                                        he = "פתח אפליקציית מייל",
+                                                        fr = "Ouvrir l'app e-mail",
+                                                        ru = "Открыть почту для отправки"
                                                     )
                                                 )
                                             }
@@ -409,17 +513,19 @@ fun AdminAuthScreen(
                                                 )
                                             }
 
-                                            TextButton(
-                                                onClick = { showLocalCodeHelper = !showLocalCodeHelper }
-                                            ) {
+                                            TextButton(onClick = { showLocalCodeHelper = !showLocalCodeHelper }) {
                                                 Text(
-                                                    text = if (showLocalCodeHelper) {
-                                                        PortalText.tr(language, "Code ausblenden", "Скрыть код")
+                                                    if (showLocalCodeHelper) {
+                                                        PortalText.tr(language, "Приховати код", "Code ausblenden", "Hide code", "הסתר קוד", "Masquer", "Скрыть код")
                                                     } else {
                                                         PortalText.tr(
                                                             language,
-                                                            "Code direkt anzeigen (falls kein Mail-Client)",
-                                                            "Показать код на экране (если почта не настроена)"
+                                                            uk = "Показати код на екрані",
+                                                            de = "Code direkt anzeigen",
+                                                            en = "Show code on screen",
+                                                            he = "הצג קוד על המסך",
+                                                            fr = "Afficher le code",
+                                                            ru = "Показать код на экране"
                                                         )
                                                     }
                                                 )
@@ -439,7 +545,7 @@ fun AdminAuthScreen(
                                     OutlinedTextField(
                                         value = recoveryCodeInput,
                                         onValueChange = { recoveryCodeInput = it },
-                                        label = { Text(PortalText.tr(language, "6-stelliger Code", "6-значный код")) },
+                                        label = { Text(PortalText.tr(language, "6-значний код", "6-stelliger Code", "6-digit code", "קוד בן 6 ספרות", "Code à 6 chiffres", "6-значный код")) },
                                         leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -449,12 +555,24 @@ fun AdminAuthScreen(
                                             .testTag("recovery_code_input")
                                     )
 
+                                    var showRecoveryPassword by remember { mutableStateOf(false) }
                                     OutlinedTextField(
                                         value = newPasswordInput,
                                         onValueChange = { newPasswordInput = it },
-                                        label = { Text(PortalText.tr(language, "Neues Passwort (min. 6 Zeichen)", "Новый пароль (мин. 6 символов)")) },
+                                        label = { Text(PortalText.tr(language, "Новий пароль (мін. 6)", "Neues Passwort (min. 6)", "New password (min. 6)", "סיסמה חדשה (מינ׳ 6)", "Nouveau mot de passe", "Новый пароль (мин. 6)")) },
                                         leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                                        visualTransformation = PasswordVisualTransformation(),
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = { showRecoveryPassword = !showRecoveryPassword },
+                                                modifier = Modifier.minimumInteractiveComponentSize()
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (showRecoveryPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        },
+                                        visualTransformation = if (showRecoveryPassword) VisualTransformation.None else PasswordVisualTransformation(),
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
@@ -480,8 +598,12 @@ fun AdminAuthScreen(
                                         Text(
                                             text = PortalText.tr(
                                                 language,
-                                                "Passwort speichern & anmelden",
-                                                "Сохранить новый пароль и войти"
+                                                uk = "Зберегти пароль і увійти",
+                                                de = "Passwort speichern & anmelden",
+                                                en = "Save Password & Sign In",
+                                                he = "שמור סיסמה והתחבר",
+                                                fr = "Enregistrer et se connecter",
+                                                ru = "Сохранить новый пароль и войти"
                                             ),
                                             color = Color.White
                                         )
@@ -500,14 +622,20 @@ fun AdminAuthScreen(
                             Text(
                                 PortalText.tr(
                                     language,
-                                    "Zurück zur Anmeldung",
-                                    "Назад ко входу"
+                                    uk = "Назад до входу",
+                                    de = "Zurück zur Anmeldung",
+                                    en = "Back to sign in",
+                                    he = "חזרה להתחברות",
+                                    fr = "Retour à la connexion",
+                                    ru = "Назад ко входу"
                                 )
                             )
                         }
                     }
                 }
             }
+
+            YarovoyStudioFooter(language = language)
         }
     }
 }
@@ -520,14 +648,14 @@ private fun launchRecoveryEmailIntent(
 ): Boolean {
     val subject = PortalText.tr(
         language,
-        "YaHalyava Admin — Wiederherstellungscode",
-        "YaHalyava Admin — Код восстановления пароля"
+        uk = "YaHalyava Admin — Код відновлення пароля",
+        de = "YaHalyava Admin — Wiederherstellungscode",
+        en = "YaHalyava Admin — Password Recovery Code",
+        he = "YaHalyava Admin — קוד שחזור סיסמה",
+        fr = "YaHalyava Admin — Code de récupération",
+        ru = "YaHalyava Admin — Код восстановления пароля"
     )
-    val body = PortalText.tr(
-        language,
-        "Dein Wiederherstellungscode für das YaHalyava Admin-Panel lautet: $code (15 Minuten gültig).",
-        "Ваш код восстановления доступа к админ-панели YaHalyava: $code (действует 15 минут)."
-    )
+    val body = "YaHalyava Admin recovery code: $code (valid 15 min)."
     val uri = Uri.parse(
         "mailto:${Uri.encode(toEmail)}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}"
     )
