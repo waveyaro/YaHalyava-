@@ -118,10 +118,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        YaHalyavaApplication.logStartupStage("main_activity_on_create")
         runCatching { configureAppCheck(this, intent) }
+            .onFailure { YaHalyavaApplication.recordNonFatal("configureAppCheck", it) }
+        YaHalyavaApplication.logStartupStage("app_check_done")
         runCatching { YaHalyavaNotificationHelper.ensureNotificationChannels(this) }
+            .onFailure { YaHalyavaApplication.recordNonFatal("ensureNotificationChannels", it) }
         runCatching { enableEdgeToEdge() }
+            .onFailure { YaHalyavaApplication.recordNonFatal("enableEdgeToEdge", it) }
         handleNotificationIntent(intent)
+        YaHalyavaApplication.logStartupStage("room_and_prefs_init")
 
         val db = YaHalyavaDatabase.getInstance(applicationContext)
         val repository = YaHalyavaRepository(
@@ -207,8 +213,16 @@ fun YaHalyavaApp(
     val context = LocalContext.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
-    val firebaseAuth = remember(appContext) { safeFirebaseAuth(appContext) }
+    val credentialManager = remember(context) {
+        runCatching { safeCreateCredentialManager(context) }
+            .onFailure { YaHalyavaApplication.recordNonFatal("createCredentialManager", it) }
+            .getOrNull()
+    }
+    val firebaseAuth = remember(appContext) {
+        runCatching { safeFirebaseAuth(appContext) }
+            .onFailure { YaHalyavaApplication.recordNonFatal("safeFirebaseAuth", it) }
+            .getOrNull()
+    }
 
     val firebaseUserFlow = remember(firebaseAuth) {
         firebaseAuth?.authStateFlow() ?: flowOf<FirebaseUser?>(null)
@@ -216,7 +230,12 @@ fun YaHalyavaApp(
     val firebaseUser by firebaseUserFlow
         .collectAsStateWithLifecycle(initialValue = firebaseAuth?.currentUser)
 
+    LaunchedEffect(firebaseUser?.uid) {
+        YaHalyavaApplication.setUserContext(firebaseUser?.uid)
+    }
+
     LaunchedEffect(Unit) {
+        YaHalyavaApplication.logStartupStage("compose_first_launched_effect")
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,

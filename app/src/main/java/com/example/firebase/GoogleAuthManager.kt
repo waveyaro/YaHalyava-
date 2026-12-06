@@ -43,6 +43,7 @@ fun safeFirebaseAuth(context: Context): FirebaseAuth? {
         }
     } catch (t: Throwable) {
         Log.w(TAG, "FirebaseAuth unavailable on this device/build: ${t.message}")
+        com.example.YaHalyavaApplication.recordNonFatal("safeFirebaseAuth", t)
         null
     }
 }
@@ -52,6 +53,7 @@ fun safeCreateCredentialManager(context: Context): CredentialManager? {
         CredentialManager.create(context)
     } catch (t: Throwable) {
         Log.w(TAG, "CredentialManager unavailable on this device: ${t.message}")
+        com.example.YaHalyavaApplication.recordNonFatal("safeCreateCredentialManager", t)
         null
     }
 }

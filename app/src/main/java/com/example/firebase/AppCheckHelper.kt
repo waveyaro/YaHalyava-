@@ -67,5 +67,6 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         }
     } catch (t: Throwable) {
         Log.e(TAG, "Failed to initialize Firebase App Check", t)
+        com.example.YaHalyavaApplication.recordNonFatal("AppCheckHelper", t)
     }
 }
