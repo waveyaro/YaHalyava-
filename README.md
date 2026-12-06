@@ -8,8 +8,8 @@
   [Скачать YaHalyava.apk (GitHub Releases)](https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk)
 - **Страница всех релизов:**  
   [Releases — YaHalyava](https://github.com/waveyaro/YaHalyava-/releases/latest)
-- **Резервная копия сборки из репозитория:**  
-  [Скачать app-debug.apk](https://github.com/waveyaro/YaHalyava-/raw/main/.build-outputs/app-debug.apk)
+- **Резервная копия сборки (если Releases ещё пустой):**  
+  [Открыть GitHub Actions → последний зелёный запуск → Artifacts → YaHalyava-apk](https://github.com/waveyaro/YaHalyava-/actions/workflows/build-apk.yml)
 
 ## Как разрешить установку на Huawei P20 и других Android-смартфонах
 
