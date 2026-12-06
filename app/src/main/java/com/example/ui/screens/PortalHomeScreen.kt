@@ -24,13 +24,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -62,12 +66,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
 import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
-import com.example.data.model.HolidayTheme
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
 import com.example.data.model.UserAccountEntity
@@ -113,17 +117,22 @@ fun PortalHomeScreen(
     homeScrollSignal: Int = 0,
     modifier: Modifier = Modifier,
     socialChannels: List<SocialChannelEntity> = emptyList(),
-    activeHoliday: HolidayTheme = HolidayTheme.NONE,
+    activeHoliday: ActiveHolidayState = ActiveHolidayState(),
     isHolidayAutoMode: Boolean = true,
     currentUser: UserAccountEntity? = null,
-    onOpenUserCabinet: () -> Unit = {}
+    onOpenUserCabinet: () -> Unit = {},
+    unreadAlertsCount: Int = 0,
+    onOpenCloudAlerts: () -> Unit = {},
+    onOpenSmartSearch: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val headerAds = activeAds.filter { it.slot == AdPlacementSlot.HEADER_BANNER.name }
     val feedAds = activeAds.filter { it.slot == AdPlacementSlot.FEED_INLINE.name }
-    var bannerDismissedForHoliday by remember(activeHoliday) { mutableStateOf(false) }
+    var bannerDismissedForHoliday by remember(activeHoliday.code, activeHoliday.holidayId) {
+        mutableStateOf(false)
+    }
 
     LaunchedEffect(homeScrollSignal) {
         if (homeScrollSignal > 0) {
@@ -150,7 +159,7 @@ fun PortalHomeScreen(
                 )
             }
 
-            if (activeHoliday != HolidayTheme.NONE && !bannerDismissedForHoliday) {
+            if (activeHoliday.isActive && !bannerDismissedForHoliday) {
                 item(key = "holiday_celebration_banner") {
                     HolidayCelebrationBanner(
                         holiday = activeHoliday,
@@ -225,6 +234,109 @@ fun PortalHomeScreen(
                         .padding(horizontal = 16.dp)
                         .testTag("search_deals_input")
                 )
+            }
+
+            item(key = "smart_tools_bar") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenSmartSearch)
+                            .testTag("open_smart_search_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = stringResource(R.string.cd_smart_search),
+                                tint = CoralPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Розумний підбір",
+                                    de = "Smart Suche",
+                                    en = "Smart Search & Match",
+                                    he = "חיפוש חכם",
+                                    fr = "Recherche IA",
+                                    ru = "Умный подбор"
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenCloudAlerts)
+                            .testTag("open_cloud_alerts_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (unreadAlertsCount > 0) {
+                                        Badge(containerColor = CoralPrimary) {
+                                            Text(
+                                                text = if (unreadAlertsCount > 9) "9+" else "$unreadAlertsCount",
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = stringResource(R.string.cd_notifications_bell),
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "FCM Сповіщення",
+                                    de = "FCM Alerts",
+                                    en = "FCM Alerts",
+                                    he = "התראות FCM",
+                                    fr = "Alertes FCM",
+                                    ru = "FCM Уведомления"
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
 
             item(key = "categories") {

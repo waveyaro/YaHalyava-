@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AdminPreferencesRepository
 import com.example.data.local.YaHalyavaRepository
+import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
 import com.example.data.model.AdOrderEntity
 import com.example.data.model.AdOrderStatus
@@ -17,6 +18,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
 import com.example.data.model.HOLIDAY_MODE_AUTO
+import com.example.data.model.HolidayEntity
 import com.example.data.model.HolidayTheme
 import com.example.data.model.MenuItemEntity
 import com.example.data.model.PortalLanguage
@@ -24,6 +26,7 @@ import com.example.data.model.SocialChannelEntity
 import com.example.data.model.ThemeMode
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
+import com.example.data.model.resolveActiveHolidayState
 import com.example.data.model.resolveEffectiveHoliday
 import java.util.Calendar
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -139,18 +142,36 @@ class YaHalyavaViewModel(
         }
     }
 
-    val activeHoliday: StateFlow<HolidayTheme> = combine(
+    val allHolidaysForAdmin: StateFlow<List<HolidayEntity>> = repository.allHolidays
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeHolidayState: StateFlow<ActiveHolidayState> = combine(
         holidayEffectsEnabled,
         holidayOverrideMode,
+        allHolidaysForAdmin,
+        language,
         clockTickerFlow
-    ) { enabled, mode, nowMillis ->
+    ) { enabled, mode, holidays, lang, nowMillis ->
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-        resolveEffectiveHoliday(enabled, mode, cal)
+        resolveActiveHolidayState(enabled, mode, holidays, lang, cal)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
-        resolveEffectiveHoliday(true, HOLIDAY_MODE_AUTO)
+        ActiveHolidayState.fromBuiltInTheme(
+            resolveEffectiveHoliday(true, HOLIDAY_MODE_AUTO),
+            PortalLanguage.UK
+        )
     )
+
+    val activeHoliday: StateFlow<HolidayTheme> = combine(
+        activeHolidayState,
+        MutableStateFlow(Unit)
+    ) { state, _ -> state.styleTheme }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            resolveEffectiveHoliday(true, HOLIDAY_MODE_AUTO)
+        )
 
     val visibleCategoryButtons: StateFlow<List<CategoryButtonEntity>> = repository.visibleCategoryButtons
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -355,6 +376,43 @@ class YaHalyavaViewModel(
                         ru = "Настройки праздников сохранены!"
                     )
                 }
+            )
+        }
+    }
+
+    fun saveHoliday(holiday: HolidayEntity) {
+        viewModelScope.launch {
+            repository.saveHoliday(holiday)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Свято збережено!",
+                    de = "Feiertag gespeichert!",
+                    en = "Holiday saved!",
+                    he = "החג נשמר!",
+                    fr = "Fête enregistrée !",
+                    ru = "Праздник сохранён!"
+                )
+            )
+        }
+    }
+
+    fun deleteCustomHoliday(holiday: HolidayEntity) {
+        viewModelScope.launch {
+            if (holidayOverrideMode.value.equals(holiday.selectionKey(), ignoreCase = true)) {
+                adminPrefs.saveHolidaySettings(holidayEffectsEnabled.value, HOLIDAY_MODE_AUTO)
+            }
+            repository.deleteCustomHoliday(holiday.id)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Свято видалено",
+                    de = "Feiertag gelöscht",
+                    en = "Holiday deleted",
+                    he = "החג נמחק",
+                    fr = "Fête supprimée",
+                    ru = "Праздник удалён"
+                )
             )
         }
     }

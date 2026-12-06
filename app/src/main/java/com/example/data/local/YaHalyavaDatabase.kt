@@ -14,6 +14,7 @@ import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
+import com.example.data.model.HolidayEntity
 import com.example.data.model.MenuItemEntity
 import com.example.data.model.SocialChannelEntity
 import com.example.data.model.UserAccountEntity
@@ -32,9 +33,10 @@ import com.example.data.model.UserSubmissionEntity
         UserAccountEntity::class,
         UserSubmissionEntity::class,
         GiveawayEntity::class,
-        GiveawayEntryEntity::class
+        GiveawayEntryEntity::class,
+        HolidayEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class YaHalyavaDatabase : RoomDatabase() {
@@ -44,6 +46,7 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
     abstract fun advertisingDao(): AdvertisingDao
     abstract fun socialChannelDao(): SocialChannelDao
     abstract fun userCommunityDao(): UserCommunityDao
+    abstract fun holidayDao(): HolidayDao
 
     companion object {
         @Volatile
@@ -273,6 +276,31 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `holidays` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `code` TEXT NOT NULL,
+                        `customTitle` TEXT NOT NULL,
+                        `customGreeting` TEXT NOT NULL,
+                        `badgeEmoji` TEXT NOT NULL,
+                        `customIconUri` TEXT NOT NULL,
+                        `stylePreset` TEXT NOT NULL,
+                        `startMonth` INTEGER NOT NULL,
+                        `startDay` INTEGER NOT NULL,
+                        `endMonth` INTEGER NOT NULL,
+                        `endDay` INTEGER NOT NULL,
+                        `isEnabled` INTEGER NOT NULL,
+                        `isBuiltIn` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): YaHalyavaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -286,7 +314,8 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
-                        MIGRATION_6_7
+                        MIGRATION_6_7,
+                        MIGRATION_7_8
                     )
                     .build()
                     .also { INSTANCE = it }

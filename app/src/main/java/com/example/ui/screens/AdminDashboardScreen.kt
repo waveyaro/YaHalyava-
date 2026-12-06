@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
 import com.example.data.model.AdDurationUnit
 import com.example.data.model.AdOrderEntity
@@ -88,6 +89,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
 import com.example.data.model.HOLIDAY_MODE_AUTO
+import com.example.data.model.HolidayEntity
 import com.example.data.model.HolidayTheme
 import com.example.data.model.MenuActionType
 import com.example.data.model.MenuIconKey
@@ -158,8 +160,11 @@ fun AdminDashboardScreen(
     modifier: Modifier = Modifier,
     holidayEffectsEnabled: Boolean = true,
     holidayOverrideMode: String = HOLIDAY_MODE_AUTO,
-    activeHoliday: HolidayTheme = HolidayTheme.NONE,
+    activeHoliday: ActiveHolidayState = ActiveHolidayState(),
+    holidays: List<HolidayEntity> = emptyList(),
     onSaveHolidaySettings: (Boolean, String) -> Unit = { _, _ -> },
+    onSaveHoliday: (HolidayEntity) -> Unit = {},
+    onDeleteCustomHoliday: (HolidayEntity) -> Unit = {},
     users: List<UserAccountEntity> = emptyList(),
     userSubmissions: List<UserSubmissionEntity> = emptyList(),
     giveaways: List<GiveawayEntity> = emptyList(),
@@ -173,7 +178,14 @@ fun AdminDashboardScreen(
     onAdminDeleteSubmission: (Long) -> Unit = {},
     onAdminSaveGiveaway: (GiveawayEntity) -> Unit = {},
     onAdminDeleteGiveaway: (Long) -> Unit = {},
-    onAdminDrawWinner: (Long) -> Unit = {}
+    onAdminDrawWinner: (Long) -> Unit = {},
+    isGoogleSignedIn: Boolean = false,
+    googleEmail: String = "",
+    fcmToken: String = "",
+    onGoogleAlertsSignedIn: () -> Unit = {},
+    onBroadcastCloudAlert: (com.example.fcm.CloudAlertCategory, String, String, String) -> Unit = { _, _, _, _ -> },
+    onSendPersonalGiftAlert: (String, String, String) -> Unit = { _, _, _ -> },
+    onOpenCloudAlerts: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -199,12 +211,16 @@ fun AdminDashboardScreen(
     var editingSocialChannel by remember { mutableStateOf<SocialChannelEntity?>(null) }
     var showSocialDialog by remember { mutableStateOf(false) }
 
+    var editingHoliday by remember { mutableStateOf<HolidayEntity?>(null) }
+    var showHolidayDialog by remember { mutableStateOf(false) }
+
     var deletingDeal by remember { mutableStateOf<DealEntity?>(null) }
     var deletingAd by remember { mutableStateOf<AdPlacementEntity?>(null) }
     var deletingPlan by remember { mutableStateOf<AdPricingPlanEntity?>(null) }
     var deletingMenuItem by remember { mutableStateOf<MenuItemEntity?>(null) }
     var deletingCategoryButton by remember { mutableStateOf<CategoryButtonEntity?>(null) }
     var deletingSocialChannel by remember { mutableStateOf<SocialChannelEntity?>(null) }
+    var deletingHoliday by remember { mutableStateOf<HolidayEntity?>(null) }
 
     var newEmailInput by remember(adminEmail) { mutableStateOf(adminEmail) }
     var currentPassInput by remember { mutableStateOf("") }
@@ -948,6 +964,20 @@ fun AdminDashboardScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        item(key = "fcm_realtime_dispatch_card") {
+                            com.example.ui.components.AdminFcmDispatchCard(
+                                language = language,
+                                isGoogleSignedIn = isGoogleSignedIn,
+                                googleEmail = googleEmail,
+                                fcmToken = fcmToken,
+                                onSignedIn = onGoogleAlertsSignedIn,
+                                onBroadcastAlert = onBroadcastCloudAlert,
+                                onSendPersonalGiftAlert = onSendPersonalGiftAlert,
+                                onOpenAlertsCenter = onOpenCloudAlerts,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
                         item(key = "theme_card") {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
@@ -990,6 +1020,11 @@ fun AdminDashboardScreen(
 
                         item(key = "holiday_visuals_card") {
                             val detectedToday = remember { detectCalendarHoliday() }
+                            val activeLabel = if (activeHoliday.isActive) {
+                                "${activeHoliday.badgeEmoji} ${activeHoliday.title}"
+                            } else {
+                                HolidayTheme.NONE.title(language)
+                            }
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -1021,12 +1056,12 @@ fun AdminDashboardScreen(
                                             Text(
                                                 text = PortalText.tr(
                                                     language,
-                                                    uk = "Автоматичне оформлення, сніг і феєрверки на Миколая, Різдво, Новий рік та інші свята",
-                                                    de = "Automatische Effekte zu Nikolaus, Weihnachten, Neujahr & mehr",
-                                                    en = "Auto effects & palette for St. Nicholas, Christmas, New Year & holidays",
-                                                    he = "אפקטים וצבעים לחגים באופן אוטומטי או ידני",
-                                                    fr = "Effets et thème auto pour Saint-Nicolas, Noël, Nouvel An...",
-                                                    ru = "Авто-оформление, снег и салюты на Святого Николая, Рождество, Новый год"
+                                                    uk = "Автоматичне оформлення, власні свята, іконки та дати у календарі",
+                                                    de = "Automatische Effekte, eigene Feste, Icons und Daten",
+                                                    en = "Auto holiday effects, custom holidays, icons & calendar dates",
+                                                    he = "אפקטים אוטומטיים, חגים מותאמים אישית ואייקונים",
+                                                    fr = "Effets automatiques, fêtes personnalisées et icônes",
+                                                    ru = "Авто-оформление, свои праздники, иконки и даты в календаре"
                                                 ),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1042,12 +1077,12 @@ fun AdminDashboardScreen(
                                     Text(
                                         text = PortalText.tr(
                                             language,
-                                            uk = "Зараз за календарем: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Активно: ${activeHoliday.badgeEmoji} ${activeHoliday.title(language)}",
-                                            de = "Heute im Kalender: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Aktiv: ${activeHoliday.title(language)}",
-                                            en = "Today's calendar: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Active: ${activeHoliday.title(language)}",
-                                            he = "היום בלוח: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • פעיל: ${activeHoliday.title(language)}",
-                                            fr = "Aujourd'hui : ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Actif : ${activeHoliday.title(language)}",
-                                            ru = "Сейчас по календарю: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Активно: ${activeHoliday.badgeEmoji} ${activeHoliday.title(language)}"
+                                            uk = "Зараз за календарем: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Активно: $activeLabel",
+                                            de = "Heute im Kalender: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Aktiv: $activeLabel",
+                                            en = "Today's calendar: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Active: $activeLabel",
+                                            he = "היום בלוח: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • פעיל: $activeLabel",
+                                            fr = "Aujourd'hui : ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Actif : $activeLabel",
+                                            ru = "Сейчас по календарю: ${detectedToday.badgeEmoji} ${detectedToday.title(language)} • Активно: $activeLabel"
                                         ),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
@@ -1076,14 +1111,42 @@ fun AdminDashboardScreen(
                                             },
                                             modifier = Modifier.testTag("holiday_mode_auto")
                                         )
-                                        HolidayTheme.selectablePresets.forEach { preset ->
-                                            FilterChip(
-                                                selected = draftHolidayMode == preset.code,
-                                                enabled = draftHolidayEnabled,
-                                                onClick = { draftHolidayMode = preset.code },
-                                                label = { Text("${preset.badgeEmoji} ${preset.title(language)}") },
-                                                modifier = Modifier.testTag("holiday_mode_${preset.code}")
-                                            )
+                                        if (holidays.isEmpty()) {
+                                            HolidayTheme.selectablePresets.forEach { preset ->
+                                                FilterChip(
+                                                    selected = draftHolidayMode == preset.code,
+                                                    enabled = draftHolidayEnabled,
+                                                    onClick = { draftHolidayMode = preset.code },
+                                                    label = { Text("${preset.badgeEmoji} ${preset.title(language)}") },
+                                                    modifier = Modifier.testTag("holiday_mode_${preset.code}")
+                                                )
+                                            }
+                                        } else {
+                                            holidays.forEach { item ->
+                                                val key = item.selectionKey()
+                                                FilterChip(
+                                                    selected = draftHolidayMode.equals(key, ignoreCase = true),
+                                                    enabled = draftHolidayEnabled,
+                                                    onClick = { draftHolidayMode = key },
+                                                    leadingIcon = if (item.customIconUri.isNotBlank()) {
+                                                        {
+                                                            CustomIconOrEmoji(
+                                                                customIconUri = item.customIconUri,
+                                                                fallbackEmoji = item.badgeEmoji,
+                                                                contentDescription = item.displayTitle(language),
+                                                                sizeDp = 18
+                                                            )
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    label = {
+                                                        val prefix = if (item.customIconUri.isNotBlank()) "" else "${item.badgeEmoji} "
+                                                        Text("$prefix${item.displayTitle(language)}")
+                                                    },
+                                                    modifier = Modifier.testTag("holiday_mode_${item.id}")
+                                                )
+                                            }
                                         }
                                     }
 
@@ -1108,6 +1171,128 @@ fun AdminDashboardScreen(
                                                 ru = "Сохранить настройки праздников"
                                             )
                                         )
+                                    }
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = PortalText.tr(
+                                                language,
+                                                uk = "Свята та іконки (${holidays.size})",
+                                                de = "Feste & Icons (${holidays.size})",
+                                                en = "Holidays & Icons (${holidays.size})",
+                                                he = "חגים ואייקונים (${holidays.size})",
+                                                fr = "Fêtes & Icônes (${holidays.size})",
+                                                ru = "Праздники и иконки (${holidays.size})"
+                                            ),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                editingHoliday = null
+                                                showHolidayDialog = true
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("add_holiday_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                PortalText.tr(
+                                                    language,
+                                                    uk = "Додати свято",
+                                                    de = "Hinzufügen",
+                                                    en = "Add Holiday",
+                                                    he = "הוסף חג",
+                                                    fr = "Ajouter",
+                                                    ru = "Добавить праздник"
+                                                )
+                                            )
+                                        }
+                                    }
+
+                                    holidays.forEach { holidayItem ->
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                CustomIconOrEmoji(
+                                                    customIconUri = holidayItem.customIconUri,
+                                                    fallbackEmoji = holidayItem.badgeEmoji,
+                                                    contentDescription = holidayItem.displayTitle(language),
+                                                    sizeDp = 30
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = holidayItem.displayTitle(language),
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = "${holidayItem.dateRangeLabel()} • ${holidayItem.resolvedStyleTheme().title(language)}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = holidayItem.isEnabled,
+                                                    onCheckedChange = { checked ->
+                                                        onSaveHoliday(holidayItem.copy(isEnabled = checked))
+                                                    },
+                                                    modifier = Modifier.testTag("holiday_enabled_switch_${holidayItem.id}")
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        editingHoliday = holidayItem
+                                                        showHolidayDialog = true
+                                                    },
+                                                    modifier = Modifier
+                                                        .minimumInteractiveComponentSize()
+                                                        .testTag("edit_holiday_${holidayItem.id}")
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Edit,
+                                                        contentDescription = stringResource(R.string.cd_edit_item)
+                                                    )
+                                                }
+                                                if (!holidayItem.isBuiltIn) {
+                                                    IconButton(
+                                                        onClick = { deletingHoliday = holidayItem },
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .testTag("delete_holiday_${holidayItem.id}")
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Rounded.Delete,
+                                                            contentDescription = stringResource(R.string.cd_delete_item),
+                                                            tint = MaterialTheme.colorScheme.error
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1656,6 +1841,57 @@ fun AdminDashboardScreen(
                         ru = "Соцсеть / мессенджер сохранены"
                     )
                 )
+            }
+        )
+    }
+
+    if (showHolidayDialog) {
+        AdminHolidayEditorDialog(
+            initialHoliday = editingHoliday,
+            language = language,
+            nextSortOrder = (holidays.maxOfOrNull { it.sortOrder } ?: 0) + 1,
+            onDismiss = { showHolidayDialog = false },
+            onSave = { holiday ->
+                onSaveHoliday(holiday)
+                showHolidayDialog = false
+            }
+        )
+    }
+
+    if (deletingHoliday != null) {
+        AlertDialog(
+            onDismissRequest = { deletingHoliday = null },
+            title = {
+                Text(
+                    PortalText.tr(
+                        language,
+                        uk = "Видалити свято?",
+                        de = "Feiertag löschen?",
+                        en = "Delete holiday?",
+                        he = "למחוק חג?",
+                        fr = "Supprimer cette fête ?",
+                        ru = "Удалить праздник?"
+                    )
+                )
+            },
+            text = { Text(deletingHoliday!!.displayTitle(language)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteCustomHoliday(deletingHoliday!!)
+                        deletingHoliday = null
+                    }
+                ) {
+                    Text(
+                        PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingHoliday = null }) {
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
+                }
             }
         )
     }

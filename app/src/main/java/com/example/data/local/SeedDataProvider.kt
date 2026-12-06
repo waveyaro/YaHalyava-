@@ -450,4 +450,91 @@ object SeedDataProvider {
             isActive = true
         )
     )
+
+    fun initialHolidays(): List<com.example.data.model.HolidayEntity> = listOf(
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.ST_NICHOLAS.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.ST_NICHOLAS.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.ST_NICHOLAS.code,
+            startMonth = 12,
+            startDay = 1,
+            endMonth = 12,
+            endDay = 19,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 0
+        ),
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.CHRISTMAS.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.CHRISTMAS.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.CHRISTMAS.code,
+            startMonth = 12,
+            startDay = 20,
+            endMonth = 12,
+            endDay = 26,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 1
+        ),
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.NEW_YEAR.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.NEW_YEAR.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.NEW_YEAR.code,
+            startMonth = 12,
+            startDay = 27,
+            endMonth = 1,
+            endDay = 14,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 2
+        ),
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.VALENTINE.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.VALENTINE.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.VALENTINE.code,
+            startMonth = 2,
+            startDay = 12,
+            endMonth = 2,
+            endDay = 15,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 3
+        ),
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.EASTER.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.EASTER.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.EASTER.code,
+            startMonth = 4,
+            startDay = 1,
+            endMonth = 5,
+            endDay = 5,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 4
+        ),
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.UKRAINE_DAY.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.UKRAINE_DAY.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.UKRAINE_DAY.code,
+            startMonth = 8,
+            startDay = 20,
+            endMonth = 8,
+            endDay = 26,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 5
+        ),
+        com.example.data.model.HolidayEntity(
+            code = com.example.data.model.HolidayTheme.HALLOWEEN.code,
+            badgeEmoji = com.example.data.model.HolidayTheme.HALLOWEEN.badgeEmoji,
+            stylePreset = com.example.data.model.HolidayTheme.HALLOWEEN.code,
+            startMonth = 10,
+            startDay = 25,
+            endMonth = 11,
+            endDay = 2,
+            isEnabled = true,
+            isBuiltIn = true,
+            sortOrder = 6
+        )
+    )
 }

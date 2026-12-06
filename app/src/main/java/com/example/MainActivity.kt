@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,18 +34,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,10 +65,24 @@ import com.example.data.model.DealCategory
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.HolidayTheme
 import com.example.data.model.ThemeMode
+import com.example.fcm.CloudAlertCategory
+import com.example.fcm.YaHalyavaNotificationHelper
+import com.example.firebase.CloudAlertsRepository
+import com.example.firebase.PersonalizedAlert
+import com.example.firebase.SiteBroadcastAlert
+import com.example.firebase.attemptAutoSignIn
+import com.example.firebase.authStateFlow
+import com.example.firebase.configureAppCheck
+import com.example.firebase.signOutGoogle
+import com.example.ui.CloudAlertsViewModel
+import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
+import com.example.ui.SmartSearchViewModel
 import com.example.ui.YaHalyavaViewModel
+import com.example.ui.components.CloudAlertsDialog
 import com.example.ui.components.HolidayVisualOverlay
 import com.example.ui.components.PortalMenuSheet
+import com.example.ui.components.SmartSearchDialog
 import com.example.ui.screens.AdPricingAndOrderScreen
 import com.example.ui.screens.AdminAuthScreen
 import com.example.ui.screens.AdminDashboardScreen
@@ -72,6 +93,8 @@ import com.example.ui.screens.PortalHomeScreen
 import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 object Routes {
     const val HOME = "portal_home"
@@ -88,9 +111,15 @@ object Routes {
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingOpenAlerts = mutableStateOf(false)
+    private val pendingOpenDealId = mutableStateOf<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
+        YaHalyavaNotificationHelper.ensureNotificationChannels(this)
         enableEdgeToEdge()
+        handleNotificationIntent(intent)
 
         val db = YaHalyavaDatabase.getInstance(applicationContext)
         val repository = YaHalyavaRepository(
@@ -99,7 +128,8 @@ class MainActivity : ComponentActivity() {
             db.menuDao(),
             db.advertisingDao(),
             db.socialChannelDao(),
-            db.userCommunityDao()
+            db.userCommunityDao(),
+            db.holidayDao()
         )
         val adminPrefs = AdminPreferencesRepository(applicationContext)
 
@@ -110,6 +140,8 @@ class MainActivity : ComponentActivity() {
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             val language by vm.language.collectAsStateWithLifecycle()
             val activeHoliday by vm.activeHoliday.collectAsStateWithLifecycle()
+            val openAlertsSignal by pendingOpenAlerts
+            val openDealIdSignal by pendingOpenDealId
 
             val isDarkTheme = when (themeMode) {
                 ThemeMode.LIGHT -> false
@@ -126,10 +158,34 @@ class MainActivity : ComponentActivity() {
                 ) {
                     YaHalyavaApp(
                         viewModel = vm,
-                        isDarkTheme = isDarkTheme
+                        adminPrefs = adminPrefs,
+                        isDarkTheme = isDarkTheme,
+                        openAlertsSignal = openAlertsSignal,
+                        onConsumeOpenAlertsSignal = { pendingOpenAlerts.value = false },
+                        openDealIdSignal = openDealIdSignal,
+                        onConsumeOpenDealIdSignal = { pendingOpenDealId.value = null }
                     )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(YaHalyavaNotificationHelper.EXTRA_OPEN_ALERTS, false)) {
+            val dealId = intent.getLongExtra(YaHalyavaNotificationHelper.EXTRA_DEAL_ID, 0L)
+            if (dealId > 0L) {
+                pendingOpenDealId.value = dealId
+            } else {
+                pendingOpenAlerts.value = true
+            }
+            intent.removeExtra(YaHalyavaNotificationHelper.EXTRA_OPEN_ALERTS)
         }
     }
 }
@@ -137,14 +193,38 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun YaHalyavaApp(
     viewModel: YaHalyavaViewModel,
-    isDarkTheme: Boolean
+    adminPrefs: AdminPreferencesRepository,
+    isDarkTheme: Boolean,
+    openAlertsSignal: Boolean = false,
+    onConsumeOpenAlertsSignal: () -> Unit = {},
+    openDealIdSignal: Long? = null,
+    onConsumeOpenDealIdSignal: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val firebaseUser by Firebase.auth.authStateFlow()
+        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+
+    LaunchedEffect(Unit) {
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = {},
+            onUnauthenticated = {},
+            scope = scope
+        )
+    }
 
     val language by viewModel.language.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val activeHoliday by viewModel.activeHoliday.collectAsStateWithLifecycle()
+    val activeHolidayState by viewModel.activeHolidayState.collectAsStateWithLifecycle()
+    val allHolidaysAdmin by viewModel.allHolidaysForAdmin.collectAsStateWithLifecycle()
     val holidayEffectsEnabled by viewModel.holidayEffectsEnabled.collectAsStateWithLifecycle()
     val holidayOverrideMode by viewModel.holidayOverrideMode.collectAsStateWithLifecycle()
     val jokeIndex by viewModel.jokeIndex.collectAsStateWithLifecycle()
@@ -189,8 +269,83 @@ fun YaHalyavaApp(
     val userRecoveryState by viewModel.userRecoveryState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
 
+    var fcmToken by remember { mutableStateOf("") }
+    var topicNewContent by remember { mutableStateOf(true) }
+    var topicSiteUpdates by remember { mutableStateOf(true) }
+    var topicGiftAlerts by remember { mutableStateOf(true) }
+    var personalizedAlertsState by remember { mutableStateOf<CloudStreamState<List<PersonalizedAlert>>?>(null) }
+    var siteBroadcastsState by remember { mutableStateOf<CloudStreamState<List<SiteBroadcastAlert>>?>(null) }
+    var unreadAlertsCount by remember { mutableIntStateOf(0) }
+
+    val cloudVm: CloudAlertsViewModel? = if (firebaseUser != null) {
+        val uid = firebaseUser!!.uid
+        key(uid) {
+            val vm = viewModel<CloudAlertsViewModel>(
+                key = "cloud_alerts_$uid",
+                factory = viewModelFactory {
+                    initializer {
+                        CloudAlertsViewModel(
+                            repository = CloudAlertsRepository(appContext),
+                            adminPrefs = adminPrefs,
+                            currentUserId = uid
+                        )
+                    }
+                }
+            )
+            fcmToken = vm.fcmToken.collectAsStateWithLifecycle().value
+            topicNewContent = vm.topicNewContent.collectAsStateWithLifecycle().value
+            topicSiteUpdates = vm.topicSiteUpdates.collectAsStateWithLifecycle().value
+            topicGiftAlerts = vm.topicGiftAlerts.collectAsStateWithLifecycle().value
+            personalizedAlertsState = vm.personalizedAlertsState.collectAsStateWithLifecycle().value
+            siteBroadcastsState = vm.siteBroadcastsState.collectAsStateWithLifecycle().value
+            unreadAlertsCount = vm.unreadPersonalizedCount.collectAsStateWithLifecycle().value
+            val cloudStatus = vm.cloudActionStatus.collectAsStateWithLifecycle().value
+
+            LaunchedEffect(uid) {
+                vm.monitorRealtimeAlertsForNotifications(appContext)
+            }
+            LaunchedEffect(uid, currentUser) {
+                vm.syncCurrentSubscription(currentUser)
+            }
+            LaunchedEffect(cloudStatus) {
+                if (cloudStatus != null) {
+                    snackbarHostState.showSnackbar(cloudStatus)
+                    vm.clearCloudActionStatus()
+                }
+            }
+            vm
+        }
+    } else {
+        fcmToken = ""
+        personalizedAlertsState = null
+        siteBroadcastsState = null
+        unreadAlertsCount = 0
+        null
+    }
+
+    val smartSearchVm: SmartSearchViewModel = viewModel()
+    val smartSearchUiState by smartSearchVm.uiState.collectAsStateWithLifecycle()
+
     var showMenuSheet by rememberSaveable { mutableStateOf(false) }
+    var showCloudAlertsDialog by rememberSaveable { mutableStateOf(false) }
+    var showSmartSearchDialog by rememberSaveable { mutableStateOf(false) }
     var homeScrollSignal by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(openAlertsSignal) {
+        if (openAlertsSignal) {
+            showCloudAlertsDialog = true
+            onConsumeOpenAlertsSignal()
+        }
+    }
+
+    LaunchedEffect(openDealIdSignal) {
+        if (openDealIdSignal != null && openDealIdSignal > 0L) {
+            navController.navigate(Routes.detail(openDealIdSignal)) {
+                launchSingleTop = true
+            }
+            onConsumeOpenDealIdSignal()
+        }
+    }
 
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
@@ -410,14 +565,17 @@ fun YaHalyavaApp(
                             onShowMessage = viewModel::postStatusMessage,
                             homeScrollSignal = homeScrollSignal,
                             socialChannels = visibleSocialChannels,
-                            activeHoliday = activeHoliday,
+                            activeHoliday = activeHolidayState,
                             isHolidayAutoMode = holidayOverrideMode == HOLIDAY_MODE_AUTO,
                             currentUser = currentUser,
                             onOpenUserCabinet = {
                                 navController.navigate(Routes.USER_CABINET) {
                                     launchSingleTop = true
                                 }
-                            }
+                            },
+                            unreadAlertsCount = unreadAlertsCount,
+                            onOpenCloudAlerts = { showCloudAlertsDialog = true },
+                            onOpenSmartSearch = { showSmartSearchDialog = true }
                         )
                     }
 
@@ -587,10 +745,32 @@ fun YaHalyavaApp(
                                 onSetDefaultSessionDuration = viewModel::setDefaultSessionDuration,
                                 onSetHumorAutoRotate = viewModel::setHumorAutoRotate,
                                 onSetHumorIntervalSeconds = viewModel::setHumorIntervalSeconds,
-                                onSyncYarPrint = viewModel::syncYarPrintNow,
+                                onSyncYarPrint = {
+                                    viewModel.syncYarPrintNow()
+                                    cloudVm?.dispatchSiteBroadcast(
+                                        appContext = appContext,
+                                        category = CloudAlertCategory.SITE_UPDATE,
+                                        title = "yarprint.pp.ua Synced",
+                                        body = "Latest deals and YaHalyava portal content updated from yarprint.pp.ua.",
+                                        targetUrl = "https://yarprint.pp.ua"
+                                    )
+                                },
                                 onSetLanguage = viewModel::setLanguage,
                                 onSetThemeMode = viewModel::setThemeMode,
-                                onSaveDeal = viewModel::saveDeal,
+                                onSaveDeal = { deal ->
+                                    val isNewPublished = deal.id == 0L && deal.isPublished
+                                    viewModel.saveDeal(deal)
+                                    if (isNewPublished) {
+                                        cloudVm?.dispatchSiteBroadcast(
+                                            appContext = appContext,
+                                            category = CloudAlertCategory.NEW_CONTENT,
+                                            title = deal.title,
+                                            body = deal.summary,
+                                            promoCode = deal.promoCode,
+                                            targetUrl = deal.targetUrl
+                                        )
+                                    }
+                                },
                                 onDeleteDeal = viewModel::deleteDeal,
                                 onSaveAd = viewModel::saveAd,
                                 onDeleteAd = viewModel::deleteAd,
@@ -611,8 +791,11 @@ fun YaHalyavaApp(
                                 onShowMessage = viewModel::postStatusMessage,
                                 holidayEffectsEnabled = holidayEffectsEnabled,
                                 holidayOverrideMode = holidayOverrideMode,
-                                activeHoliday = activeHoliday,
+                                activeHoliday = activeHolidayState,
+                                holidays = allHolidaysAdmin,
                                 onSaveHolidaySettings = viewModel::saveHolidaySettings,
+                                onSaveHoliday = viewModel::saveHoliday,
+                                onDeleteCustomHoliday = viewModel::deleteCustomHoliday,
                                 users = allUsersAdmin,
                                 userSubmissions = allSubmissionsAdmin,
                                 giveaways = allGiveawaysAdmin,
@@ -626,7 +809,39 @@ fun YaHalyavaApp(
                                 onAdminDeleteSubmission = viewModel::adminDeleteSubmission,
                                 onAdminSaveGiveaway = viewModel::adminSaveGiveaway,
                                 onAdminDeleteGiveaway = viewModel::adminDeleteGiveaway,
-                                onAdminDrawWinner = viewModel::adminDrawGiveawayWinner
+                                onAdminDrawWinner = { giveawayId ->
+                                    viewModel.adminDrawGiveawayWinner(giveawayId)
+                                    cloudVm?.dispatchSiteBroadcast(
+                                        appContext = appContext,
+                                        category = CloudAlertCategory.GIFT_INFO,
+                                        title = "Giveaway Winner Selected!",
+                                        body = "Check your Member Cabinet for prize & postal gift tracking."
+                                    )
+                                },
+                                isGoogleSignedIn = firebaseUser != null,
+                                googleEmail = firebaseUser?.email.orEmpty(),
+                                fcmToken = fcmToken,
+                                onGoogleAlertsSignedIn = {
+                                    viewModel.postStatusMessage("FCM cloud alerts activated")
+                                },
+                                onBroadcastCloudAlert = { category, alertTitle, alertBody, promo ->
+                                    cloudVm?.dispatchSiteBroadcast(
+                                        appContext = appContext,
+                                        category = category,
+                                        title = alertTitle,
+                                        body = alertBody,
+                                        promoCode = promo
+                                    )
+                                },
+                                onSendPersonalGiftAlert = { alertTitle, alertBody, promo ->
+                                    cloudVm?.sendPersonalGiftAlertToSelf(
+                                        appContext = appContext,
+                                        title = alertTitle,
+                                        body = alertBody,
+                                        promoCode = promo
+                                    )
+                                },
+                                onOpenCloudAlerts = { showCloudAlertsDialog = true }
                             )
                         }
                     }
@@ -687,5 +902,103 @@ fun YaHalyavaApp(
                 }
             )
         }
+
+        if (showCloudAlertsDialog) {
+            CloudAlertsDialog(
+                language = language,
+                isGoogleSignedIn = firebaseUser != null,
+                googleEmail = firebaseUser?.email.orEmpty(),
+                fcmToken = fcmToken,
+                topicNewContent = topicNewContent,
+                topicSiteUpdates = topicSiteUpdates,
+                topicGiftAlerts = topicGiftAlerts,
+                personalizedAlertsState = personalizedAlertsState,
+                siteBroadcastsState = siteBroadcastsState,
+                localUser = currentUser,
+                onUpdateTopics = { newContent, siteUpdates, giftAlerts ->
+                    cloudVm?.updateTopicPreferences(newContent, siteUpdates, giftAlerts, currentUser)
+                },
+                onRefreshFcmToken = {
+                    cloudVm?.refreshFcmToken(currentUser)
+                },
+                onAcknowledgeAlert = { alertId ->
+                    cloudVm?.acknowledgeAlert(alertId)
+                },
+                onDeletePersonalizedAlert = { alertId ->
+                    cloudVm?.deletePersonalizedAlert(alertId)
+                },
+                onSendTestGiftAlert = {
+                    cloudVm?.sendPersonalGiftAlertToSelf(
+                        appContext = appContext,
+                        title = PortalText.tr(
+                            language,
+                            uk = "Персональний подарунок від YaHalyava 🎁",
+                            de = "Persönliches Geschenk von YaHalyava 🎁",
+                            en = "Personalized Gift Info from YaHalyava 🎁",
+                            he = "מידע על מתנה אישית מ-YaHalyava 🎁",
+                            fr = "Cadeau personnalisé YaHalyava 🎁",
+                            ru = "Персональный подарок от YaHalyava 🎁"
+                        ),
+                        body = if (currentUser?.postalAddress?.isNotBlank() == true) {
+                            "Gift check active for ${currentUser?.fullName} (${currentUser?.postalAddress})."
+                        } else {
+                            "You are subscribed for personalized birthday & giveaway alerts!"
+                        },
+                        promoCode = "GIFT-YAHALYAVA",
+                        giftTag = "VIP Gift Alert"
+                    )
+                },
+                onOpenDealId = { dealId ->
+                    navController.navigate(Routes.detail(dealId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOutGoogle = {
+                    signOutGoogle(
+                        credentialManager = credentialManager,
+                        scope = scope,
+                        onSignOutComplete = {
+                            viewModel.postStatusMessage(
+                                PortalText.tr(
+                                    language,
+                                    uk = "Вийшли з Google FCM",
+                                    de = "Von Google FCM abgemeldet",
+                                    en = "Signed out of Google FCM",
+                                    he = "התנתקת מ-Google FCM",
+                                    fr = "Déconnecté de Google FCM",
+                                    ru = "Вышли из Google FCM"
+                                )
+                            )
+                        }
+                    )
+                },
+                onShowMessage = viewModel::postStatusMessage,
+                onDismiss = { showCloudAlertsDialog = false }
+            )
+        }
+
+        if (showSmartSearchDialog) {
+            SmartSearchDialog(
+                language = language,
+                initialQuery = searchQuery,
+                uiState = smartSearchUiState,
+                onRunMatch = { query, bitmap ->
+                    smartSearchVm.runSmartSearch(
+                        query = query,
+                        imageBitmap = bitmap,
+                        catalog = allDealsAdmin.ifEmpty { filteredDeals },
+                        language = language,
+                        currentUser = currentUser
+                    )
+                },
+                onSelectDeal = { deal ->
+                    navController.navigate(Routes.detail(deal.id)) {
+                        launchSingleTop = true
+                    }
+                },
+                onDismiss = { showSmartSearchDialog = false }
+            )
+        }
     }
 }
+

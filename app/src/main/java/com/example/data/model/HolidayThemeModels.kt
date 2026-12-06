@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import com.example.ui.PortalText
 import java.util.Calendar
 
@@ -168,27 +170,125 @@ enum class HolidayTheme(
     }
 }
 
+@Entity(tableName = "holidays")
+data class HolidayEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val code: String,
+    val customTitle: String = "",
+    val customGreeting: String = "",
+    val badgeEmoji: String = "🎉",
+    val customIconUri: String = "",
+    val stylePreset: String = HolidayTheme.NEW_YEAR.code,
+    val startMonth: Int = 12,
+    val startDay: Int = 1,
+    val endMonth: Int = 12,
+    val endDay: Int = 31,
+    val isEnabled: Boolean = true,
+    val isBuiltIn: Boolean = false,
+    val sortOrder: Int = 0
+) {
+    fun resolvedStyleTheme(): HolidayTheme {
+        val preset = HolidayTheme.fromCode(stylePreset)
+        return if (preset != HolidayTheme.NONE) preset else HolidayTheme.NEW_YEAR
+    }
+
+    fun displayTitle(language: PortalLanguage): String {
+        if (customTitle.isNotBlank()) return customTitle
+        val directBuiltIn = HolidayTheme.fromCode(code)
+        return if (directBuiltIn != HolidayTheme.NONE) {
+            directBuiltIn.title(language)
+        } else {
+            resolvedStyleTheme().title(language)
+        }
+    }
+
+    fun displayGreeting(language: PortalLanguage): String {
+        if (customGreeting.isNotBlank()) return customGreeting
+        val directBuiltIn = HolidayTheme.fromCode(code)
+        return if (directBuiltIn != HolidayTheme.NONE) {
+            directBuiltIn.greetingBanner(language)
+        } else {
+            resolvedStyleTheme().greetingBanner(language)
+        }
+    }
+
+    fun dateRangeLabel(): String =
+        "%02d.%02d – %02d.%02d".format(
+            startDay.coerceIn(1, 31),
+            startMonth.coerceIn(1, 12),
+            endDay.coerceIn(1, 31),
+            endMonth.coerceIn(1, 12)
+        )
+
+    fun selectionKey(): String = if (isBuiltIn) code else "ID:$id"
+
+    fun matchesDate(monthOneBased: Int, dayOfMonth: Int): Boolean {
+        val current = monthOneBased.coerceIn(1, 12) * 100 + dayOfMonth.coerceIn(1, 31)
+        val start = startMonth.coerceIn(1, 12) * 100 + startDay.coerceIn(1, 31)
+        val end = endMonth.coerceIn(1, 12) * 100 + endDay.coerceIn(1, 31)
+        return if (start <= end) {
+            current in start..end
+        } else {
+            current >= start || current <= end
+        }
+    }
+}
+
+data class ActiveHolidayState(
+    val holidayId: Long = 0L,
+    val code: String = HolidayTheme.NONE.code,
+    val styleTheme: HolidayTheme = HolidayTheme.NONE,
+    val title: String = "",
+    val greeting: String = "",
+    val badgeEmoji: String = "✨",
+    val customIconUri: String = ""
+) {
+    val isActive: Boolean
+        get() = styleTheme != HolidayTheme.NONE && code != HolidayTheme.NONE.code
+
+    companion object {
+        fun fromBuiltInTheme(theme: HolidayTheme, language: PortalLanguage): ActiveHolidayState {
+            if (theme == HolidayTheme.NONE) return ActiveHolidayState()
+            return ActiveHolidayState(
+                holidayId = 0L,
+                code = theme.code,
+                styleTheme = theme,
+                title = theme.title(language),
+                greeting = theme.greetingBanner(language),
+                badgeEmoji = theme.badgeEmoji,
+                customIconUri = ""
+            )
+        }
+
+        fun fromEntity(entity: HolidayEntity, language: PortalLanguage): ActiveHolidayState {
+            val style = entity.resolvedStyleTheme()
+            return ActiveHolidayState(
+                holidayId = entity.id,
+                code = entity.selectionKey(),
+                styleTheme = style,
+                title = entity.displayTitle(language),
+                greeting = entity.displayGreeting(language),
+                badgeEmoji = entity.badgeEmoji.ifBlank { style.badgeEmoji },
+                customIconUri = entity.customIconUri
+            )
+        }
+    }
+}
+
 fun detectCalendarHoliday(calendar: Calendar = Calendar.getInstance()): HolidayTheme {
     val month = calendar.get(Calendar.MONTH)
     val day = calendar.get(Calendar.DAY_OF_MONTH)
 
     return when {
-        // St. Nicholas anticipation & feast window (Dec 1 – Dec 19)
         month == Calendar.DECEMBER && day in 1..19 -> HolidayTheme.ST_NICHOLAS
-        // Christmas celebrations (Dec 20 – Dec 26 & Jan 6 – Jan 7)
         (month == Calendar.DECEMBER && day in 20..26) ||
             (month == Calendar.JANUARY && day in 6..7) -> HolidayTheme.CHRISTMAS
-        // New Year & Old New Year (Dec 27 – Jan 5 & Jan 8 – Jan 14)
         (month == Calendar.DECEMBER && day >= 27) ||
             (month == Calendar.JANUARY && day in 1..5) ||
             (month == Calendar.JANUARY && day in 8..14) -> HolidayTheme.NEW_YEAR
-        // Valentine's Day window
         month == Calendar.FEBRUARY && day in 12..15 -> HolidayTheme.VALENTINE
-        // Spring & Easter season
         (month == Calendar.APRIL) || (month == Calendar.MAY && day <= 5) -> HolidayTheme.EASTER
-        // Ukraine Independence Day week
         month == Calendar.AUGUST && day in 20..26 -> HolidayTheme.UKRAINE_DAY
-        // Halloween week
         (month == Calendar.OCTOBER && day >= 25) ||
             (month == Calendar.NOVEMBER && day <= 2) -> HolidayTheme.HALLOWEEN
         else -> HolidayTheme.NONE
@@ -205,4 +305,43 @@ fun resolveEffectiveHoliday(
         return detectCalendarHoliday(calendar)
     }
     return HolidayTheme.fromCode(modeCode)
+}
+
+fun resolveActiveHolidayState(
+    enabled: Boolean,
+    modeCode: String,
+    holidays: List<HolidayEntity>,
+    language: PortalLanguage,
+    calendar: Calendar = Calendar.getInstance()
+): ActiveHolidayState {
+    if (!enabled) return ActiveHolidayState()
+
+    if (holidays.isEmpty()) {
+        return ActiveHolidayState.fromBuiltInTheme(
+            resolveEffectiveHoliday(enabled = true, modeCode = modeCode, calendar = calendar),
+            language
+        )
+    }
+
+    if (modeCode.equals(HOLIDAY_MODE_AUTO, ignoreCase = true) || modeCode.isBlank()) {
+        val monthOneBased = calendar.get(Calendar.MONTH) + 1
+        val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
+        val matched = holidays.firstOrNull { it.isEnabled && it.matchesDate(monthOneBased, dayOfMonth) }
+        return if (matched != null) {
+            ActiveHolidayState.fromEntity(matched, language)
+        } else {
+            ActiveHolidayState()
+        }
+    }
+
+    val manualMatch = holidays.firstOrNull {
+        it.selectionKey().equals(modeCode, ignoreCase = true) ||
+            it.code.equals(modeCode, ignoreCase = true)
+    }
+    if (manualMatch != null) {
+        return ActiveHolidayState.fromEntity(manualMatch, language)
+    }
+
+    val presetFallback = HolidayTheme.fromCode(modeCode)
+    return ActiveHolidayState.fromBuiltInTheme(presetFallback, language)
 }

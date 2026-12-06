@@ -39,6 +39,10 @@ class AdminPreferencesRepository(private val context: Context) {
         val USER_SESSION_ID = longPreferencesKey("user_session_id")
         val HOLIDAY_EFFECTS_ENABLED = booleanPreferencesKey("holiday_effects_enabled")
         val HOLIDAY_OVERRIDE_MODE = stringPreferencesKey("holiday_override_mode")
+        val FCM_TOKEN = stringPreferencesKey("fcm_token")
+        val FCM_TOPIC_NEW_CONTENT = booleanPreferencesKey("fcm_topic_new_content")
+        val FCM_TOPIC_SITE_UPDATES = booleanPreferencesKey("fcm_topic_site_updates")
+        val FCM_TOPIC_GIFT_ALERTS = booleanPreferencesKey("fcm_topic_gift_alerts")
     }
 
     companion object {
@@ -90,6 +94,22 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val userSessionId: Flow<Long?> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.USER_SESSION_ID]
+    }
+
+    val fcmToken: Flow<String> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.FCM_TOKEN] ?: ""
+    }
+
+    val fcmTopicNewContent: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.FCM_TOPIC_NEW_CONTENT] ?: true
+    }
+
+    val fcmTopicSiteUpdates: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.FCM_TOPIC_SITE_UPDATES] ?: true
+    }
+
+    val fcmTopicGiftAlerts: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.FCM_TOPIC_GIFT_ALERTS] ?: true
     }
 
     suspend fun setLanguage(language: PortalLanguage) {
@@ -146,6 +166,20 @@ class AdminPreferencesRepository(private val context: Context) {
             } else {
                 prefs[Keys.USER_SESSION_ID] = id
             }
+        }
+    }
+
+    suspend fun saveFcmToken(token: String) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.FCM_TOKEN] = token
+        }
+    }
+
+    suspend fun saveFcmTopics(newContent: Boolean, siteUpdates: Boolean, giftAlerts: Boolean) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.FCM_TOPIC_NEW_CONTENT] = newContent
+            prefs[Keys.FCM_TOPIC_SITE_UPDATES] = siteUpdates
+            prefs[Keys.FCM_TOPIC_GIFT_ALERTS] = giftAlerts
         }
     }
 

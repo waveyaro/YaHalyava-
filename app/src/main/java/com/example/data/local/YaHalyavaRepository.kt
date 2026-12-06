@@ -12,6 +12,7 @@ import com.example.data.model.DealBadge
 import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
+import com.example.data.model.HolidayEntity
 import com.example.data.model.MenuItemEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
@@ -28,7 +29,8 @@ class YaHalyavaRepository(
     private val menuDao: MenuDao,
     private val advertisingDao: AdvertisingDao,
     private val socialChannelDao: SocialChannelDao,
-    private val userCommunityDao: UserCommunityDao
+    private val userCommunityDao: UserCommunityDao,
+    private val holidayDao: HolidayDao
 ) {
     companion object {
         private const val RECOVERY_TTL_MS = 15 * 60 * 1000L
@@ -70,6 +72,7 @@ class YaHalyavaRepository(
     val allGiveaways: Flow<List<GiveawayEntity>> = userCommunityDao.getAllGiveaways()
     val activeGiveaways: Flow<List<GiveawayEntity>> = userCommunityDao.getActiveGiveaways()
     val allGiveawayEntries: Flow<List<GiveawayEntryEntity>> = userCommunityDao.getAllEntries()
+    val allHolidays: Flow<List<HolidayEntity>> = holidayDao.getAllHolidays()
 
     fun observeDeal(id: Long): Flow<DealEntity?> = dealDao.observeDealById(id)
 
@@ -111,6 +114,9 @@ class YaHalyavaRepository(
         }
         if (userCommunityDao.getGiveawayCount() == 0) {
             userCommunityDao.insertGiveaways(SeedDataProvider.initialGiveaways())
+        }
+        if (holidayDao.getCount() == 0) {
+            holidayDao.insertAll(SeedDataProvider.initialHolidays())
         }
     }
 
@@ -792,5 +798,19 @@ class YaHalyavaRepository(
         )
         userCommunityDao.updateGiveaway(updated)
         return Result.success(updated)
+    }
+
+    // Holidays
+    suspend fun saveHoliday(holiday: HolidayEntity): Long {
+        return if (holiday.id == 0L) {
+            holidayDao.insertHoliday(holiday)
+        } else {
+            holidayDao.updateHoliday(holiday)
+            holiday.id
+        }
+    }
+
+    suspend fun deleteCustomHoliday(id: Long) {
+        holidayDao.deleteCustomHolidayById(id)
     }
 }

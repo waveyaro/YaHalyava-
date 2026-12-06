@@ -14,4 +14,6 @@
     <string name="cd_delete_item">Delete item</string>
     <string name="cd_pick_image">Pick image from gallery</string>
     <string name="cd_close">Close</string>
+    <string name="cd_notifications_bell">Real-time alerts and notifications</string>
+    <string name="cd_smart_search">AI smart search and match</string>
 </resources>

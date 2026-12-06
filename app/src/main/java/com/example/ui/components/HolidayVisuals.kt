@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.model.ActiveHolidayState
 import com.example.data.model.HolidayTheme
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
@@ -349,15 +350,15 @@ private fun DrawScope.drawMiniHeart(center: Offset, sizePx: Float, color: Color)
 
 @Composable
 fun HolidayCelebrationBanner(
-    holiday: HolidayTheme,
+    holiday: ActiveHolidayState,
     language: PortalLanguage,
     isAutoMode: Boolean,
     modifier: Modifier = Modifier,
     onDismiss: (() -> Unit)? = null
 ) {
-    if (holiday == HolidayTheme.NONE) return
+    if (!holiday.isActive) return
 
-    val gradientColors = when (holiday) {
+    val gradientColors = when (holiday.styleTheme) {
         HolidayTheme.ST_NICHOLAS -> listOf(NicholasBlueLight, NicholasGoldLight)
         HolidayTheme.CHRISTMAS -> listOf(ChristmasCrimsonLight, ChristmasPineLight)
         HolidayTheme.NEW_YEAR -> listOf(NewYearEmeraldLight, NewYearChampagneLight)
@@ -392,14 +393,17 @@ fun HolidayCelebrationBanner(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = holiday.badgeEmoji,
-                            style = MaterialTheme.typography.titleMedium
+                        CustomIconOrEmoji(
+                            customIconUri = holiday.customIconUri,
+                            fallbackEmoji = holiday.badgeEmoji,
+                            contentDescription = holiday.title,
+                            sizeDp = 30
                         )
                         Text(
-                            text = holiday.title(language),
+                            text = holiday.title,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            color = Color.White,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -453,11 +457,13 @@ fun HolidayCelebrationBanner(
                     }
                 }
 
-                Text(
-                    text = holiday.greetingBanner(language),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.95f)
-                )
+                if (holiday.greeting.isNotBlank()) {
+                    Text(
+                        text = holiday.greeting,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.95f)
+                    )
+                }
             }
         }
     }

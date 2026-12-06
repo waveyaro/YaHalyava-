@@ -1,0 +1,217 @@
+{
+  "entities": {
+    "CloudUserSubscription": {
+      "title": "CloudUserSubscription",
+      "description": "FCM registration token, topic preferences, and postal gift summary for a Google-authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in personalized gift alerts."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email (owner/admin access only)."
+        },
+        "fcmToken": {
+          "type": "string",
+          "description": "Latest Firebase Cloud Messaging registration token for this device."
+        },
+        "topicNewContent": {
+          "type": "boolean",
+          "description": "Subscribed to new site content & hot deals topic."
+        },
+        "topicSiteUpdates": {
+          "type": "boolean",
+          "description": "Subscribed to site and app updates topic."
+        },
+        "topicGiftAlerts": {
+          "type": "boolean",
+          "description": "Subscribed to personalized gift and giveaway alerts topic."
+        },
+        "alertsEnabled": {
+          "type": "boolean",
+          "description": "Master toggle for cloud and push alerts."
+        },
+        "giftInterests": {
+          "type": "string",
+          "description": "Optional user preferences for personalized gift matching."
+        },
+        "birthdayDayMonth": {
+          "type": "string",
+          "description": "Optional DD.MM birthday for holiday and birthday gift alerts."
+        },
+        "postalHint": {
+          "type": "string",
+          "description": "Optional city/post office hint for prize delivery."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "fcmToken",
+        "topicNewContent",
+        "topicSiteUpdates",
+        "topicGiftAlerts",
+        "alertsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PersonalizedAlert": {
+      "title": "PersonalizedAlert",
+      "description": "Real-time alert targeted to a specific user (personalized gift info, birthday match, or deal alert).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Target user UID matching parent users/{userId} wildcard."
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Authenticated UID of the creator or admin dispatching the alert."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["NEW_CONTENT", "SITE_UPDATE", "GIFT_INFO"],
+          "description": "Alert notification channel category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Notification headline."
+        },
+        "body": {
+          "type": "string",
+          "description": "Notification body text."
+        },
+        "dealId": {
+          "type": "integer",
+          "description": "Optional linked local deal ID."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional promo code included with the alert."
+        },
+        "targetUrl": {
+          "type": "string",
+          "description": "Optional destination URL."
+        },
+        "giftTag": {
+          "type": "string",
+          "description": "Optional personalized gift or giveaway badge."
+        },
+        "acknowledged": {
+          "type": "boolean",
+          "description": "Whether the user has read/acknowledged this alert."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "senderUid",
+        "category",
+        "title",
+        "body",
+        "acknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteBroadcastAlert": {
+      "title": "SiteBroadcastAlert",
+      "description": "Real-time broadcast alert for new site content, yarprint.pp.ua syncs, and app updates.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Authenticated UID of the publisher."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["NEW_CONTENT", "SITE_UPDATE", "GIFT_INFO"],
+          "description": "Alert notification channel category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Broadcast alert title."
+        },
+        "body": {
+          "type": "string",
+          "description": "Broadcast alert summary."
+        },
+        "dealId": {
+          "type": "integer",
+          "description": "Optional linked deal ID."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional promo code."
+        },
+        "targetUrl": {
+          "type": "string",
+          "description": "Optional link URL."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether this alert is published to subscribers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "authorUid",
+        "category",
+        "title",
+        "body",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserSubscription" },
+      "description": "Per-user FCM token, alert topic preferences, and gift delivery summary."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PersonalizedAlert" },
+      "description": "User-scoped personalized gift and deal alerts."
+    },
+    "/site_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SiteBroadcastAlert" },
+      "description": "Published real-time alerts for new site content and updates."
+    }
+  }
+}
