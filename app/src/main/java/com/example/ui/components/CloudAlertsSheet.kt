@@ -69,6 +69,7 @@ import com.example.fcm.YaHalyavaNotificationHelper
 import com.example.firebase.PersonalizedAlert
 import com.example.firebase.SiteBroadcastAlert
 import com.example.firebase.onGoogleSignInClicked
+import com.example.firebase.safeCreateCredentialManager
 import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
 import com.example.ui.theme.AmberGold
@@ -84,7 +85,7 @@ fun GoogleSignInAlertsCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
     var isLoading by remember { mutableStateOf(false) }
 
     Surface(

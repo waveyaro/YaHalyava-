@@ -153,8 +153,8 @@ object YaHalyavaNotificationHelper {
             FirebaseMessaging.getInstance().token.await().orEmpty()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Unable to fetch FCM token right now: ${e.message}")
+        } catch (t: Throwable) {
+            Log.w(TAG, "Unable to fetch FCM token right now: ${t.message}")
             ""
         }
     }
@@ -164,7 +164,12 @@ object YaHalyavaNotificationHelper {
         siteUpdates: Boolean,
         giftAlerts: Boolean
     ) {
-        val messaging = FirebaseMessaging.getInstance()
+        val messaging = try {
+            FirebaseMessaging.getInstance()
+        } catch (t: Throwable) {
+            Log.w(TAG, "FirebaseMessaging unavailable: ${t.message}")
+            return
+        }
         updateTopic(messaging, TOPIC_NEW_CONTENT, newContent)
         updateTopic(messaging, TOPIC_SITE_UPDATES, siteUpdates)
         updateTopic(messaging, TOPIC_GIFT_ALERTS, giftAlerts)

@@ -73,6 +73,8 @@ import com.example.firebase.SiteBroadcastAlert
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.authStateFlow
 import com.example.firebase.configureAppCheck
+import com.example.firebase.safeCreateCredentialManager
+import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutGoogle
 import com.example.ui.CloudAlertsViewModel
 import com.example.ui.CloudStreamState
@@ -93,8 +95,8 @@ import com.example.ui.screens.PortalHomeScreen
 import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.flow.flowOf
 
 object Routes {
     const val HOME = "portal_home"
@@ -116,9 +118,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
-        YaHalyavaNotificationHelper.ensureNotificationChannels(this)
-        enableEdgeToEdge()
+        runCatching { configureAppCheck(this, intent) }
+        runCatching { YaHalyavaNotificationHelper.ensureNotificationChannels(this) }
+        runCatching { enableEdgeToEdge() }
         handleNotificationIntent(intent)
 
         val db = YaHalyavaDatabase.getInstance(applicationContext)
@@ -205,10 +207,14 @@ fun YaHalyavaApp(
     val context = LocalContext.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
+    val firebaseAuth = remember(appContext) { safeFirebaseAuth(appContext) }
 
-    val firebaseUser by Firebase.auth.authStateFlow()
-        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+    val firebaseUserFlow = remember(firebaseAuth) {
+        firebaseAuth?.authStateFlow() ?: flowOf<FirebaseUser?>(null)
+    }
+    val firebaseUser by firebaseUserFlow
+        .collectAsStateWithLifecycle(initialValue = firebaseAuth?.currentUser)
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -957,6 +963,7 @@ fun YaHalyavaApp(
                     signOutGoogle(
                         credentialManager = credentialManager,
                         scope = scope,
+                        context = appContext,
                         onSignOutComplete = {
                             viewModel.postStatusMessage(
                                 PortalText.tr(

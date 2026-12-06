@@ -3,8 +3,7 @@ package com.example.fcm
 import android.util.Log
 import com.example.R
 import com.example.data.local.AdminPreferencesRepository
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
+import com.example.firebase.safeFirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -26,7 +25,7 @@ class YaHalyavaMessagingService : FirebaseMessagingService() {
         serviceScope.launch {
             try {
                 AdminPreferencesRepository(appContext).saveFcmToken(token)
-                val uid = Firebase.auth.currentUser?.uid
+                val uid = safeFirebaseAuth(appContext)?.currentUser?.uid
                 if (!uid.isNullOrBlank()) {
                     val db = FirebaseFirestore.getInstance(
                         appContext.getString(R.string.firestore_database_id)
@@ -39,8 +38,8 @@ class YaHalyavaMessagingService : FirebaseMessagingService() {
                             )
                         )
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to persist refreshed FCM token: ${e.message}")
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to persist refreshed FCM token: ${t.message}")
             }
         }
     }
