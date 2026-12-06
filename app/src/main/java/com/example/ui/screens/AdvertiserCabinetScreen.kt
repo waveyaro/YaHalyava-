@@ -73,6 +73,7 @@ import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
 import com.example.ui.components.CabinetSwitcherBar
 import com.example.ui.components.SocialAuthButtonsCard
+import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.resolveModerationErrorMessage
 import com.example.ui.theme.AmberGold
@@ -385,6 +386,33 @@ private fun AdvertiserAuthSection(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                YaHalyavaLogo(language = language, compact = true)
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Рекламний кабінет для вашого бренду та партнерів",
+                        de = "Werbeplattform für Ihre Marke & Aktionen",
+                        en = "Business & Partner Advertising Portal",
+                        he = "פורטל הפרסום והשותפים לעסקים",
+                        fr = "Portail publicitaire pour votre marque",
+                        ru = "Рекламный кабинет для вашего бренда и партнёров"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
         SocialAuthButtonsCard(
             language = language,
             isAdvertiserFlow = true,

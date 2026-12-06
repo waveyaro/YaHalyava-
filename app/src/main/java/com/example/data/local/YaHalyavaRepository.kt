@@ -156,6 +156,77 @@ class YaHalyavaRepository(
         }
     }
 
+    data class GitHubMergeStats(
+        val dealsUpserted: Int,
+        val adsUpserted: Int,
+        val giveawaysUpserted: Int
+    )
+
+    suspend fun syncFromGitHubFeed(payload: GitHubFeedPayload): GitHubMergeStats {
+        var dealsCount = 0
+        payload.deals.forEach { incoming ->
+            if (incoming.syncKey.isBlank()) return@forEach
+            val existing = dealDao.findDealBySyncKey(incoming.syncKey)
+            if (existing == null) {
+                dealDao.insertDeal(incoming)
+            } else {
+                dealDao.updateDeal(
+                    incoming.copy(
+                        id = existing.id,
+                        isBookmarked = existing.isBookmarked,
+                        viewsCount = existing.viewsCount,
+                        createdAt = existing.createdAt
+                    )
+                )
+            }
+            dealsCount++
+        }
+
+        var adsCount = 0
+        payload.ads.forEach { incoming ->
+            if (incoming.syncKey.isBlank()) return@forEach
+            val existing = adPlacementDao.findAdBySyncKey(incoming.syncKey)
+            if (existing == null) {
+                adPlacementDao.insertAd(incoming)
+            } else {
+                adPlacementDao.updateAd(
+                    incoming.copy(
+                        id = existing.id,
+                        clicksCount = existing.clicksCount,
+                        createdAt = existing.createdAt
+                    )
+                )
+            }
+            adsCount++
+        }
+
+        var giveawaysCount = 0
+        payload.giveaways.forEach { incoming ->
+            if (incoming.syncKey.isBlank()) return@forEach
+            val existing = userCommunityDao.findGiveawayBySyncKey(incoming.syncKey)
+            if (existing == null) {
+                userCommunityDao.insertGiveaway(incoming)
+            } else {
+                userCommunityDao.updateGiveaway(
+                    incoming.copy(
+                        id = existing.id,
+                        winnerUserId = existing.winnerUserId,
+                        winnerName = existing.winnerName,
+                        winnerContactSummary = existing.winnerContactSummary,
+                        createdAt = existing.createdAt
+                    )
+                )
+            }
+            giveawaysCount++
+        }
+
+        return GitHubMergeStats(
+            dealsUpserted = dealsCount,
+            adsUpserted = adsCount,
+            giveawaysUpserted = giveawaysCount
+        )
+    }
+
     suspend fun saveDeal(deal: DealEntity): Long {
         return if (deal.id == 0L) {
             dealDao.insertDeal(deal)

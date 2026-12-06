@@ -23,6 +23,10 @@ val InterFamily = FontFamily(
     Font(R.font.inter, FontWeight.Bold)
 )
 
+val MarckScriptFamily = FontFamily(
+    Font(R.font.marck_script, FontWeight.Normal)
+)
+
 val YaHalyavaTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = PlusJakartaSansFamily,

@@ -20,5 +20,6 @@ data class DealEntity(
     val isPublished: Boolean = true,
     val isBookmarked: Boolean = false,
     val viewsCount: Int = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncKey: String = ""
 )

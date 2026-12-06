@@ -4,6 +4,7 @@ import com.example.data.model.AccountAccessStatus
 import com.example.data.model.AccountModerationHelper
 import com.example.data.model.AuthProviderType
 import com.example.data.model.PortalLanguage
+import com.example.ui.PortalText
 import java.security.MessageDigest
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -65,5 +66,18 @@ class ExampleUnitTest {
         assertEquals(AuthProviderType.FACEBOOK, AuthProviderType.fromCode("FACEBOOK"))
         assertEquals(AuthProviderType.TELEGRAM, AuthProviderType.fromCode("TELEGRAM"))
         assertEquals(AuthProviderType.EMAIL_PHONE, AuthProviderType.fromCode("unknown"))
+    }
+
+    @Test
+    fun brandLocalization_coversAllLanguages() {
+        assertEquals("світ халяви", PortalText.brandWorldTagline(PortalLanguage.UK))
+        assertEquals("мир халявы", PortalText.brandWorldTagline(PortalLanguage.RU))
+        assertEquals("world of freebies", PortalText.brandWorldTagline(PortalLanguage.EN))
+        val worldLabels = PortalLanguage.entries.map { PortalText.brandWorldTagline(it) }
+        val motoLabels = PortalLanguage.entries.map { PortalText.brandMotoTagline(it) }
+        assertTrue(worldLabels.all { it.isNotBlank() })
+        assertTrue(motoLabels.all { it.isNotBlank() })
+        assertEquals(PortalLanguage.entries.size, worldLabels.toSet().size)
+        assertEquals(PortalLanguage.entries.size, motoLabels.toSet().size)
     }
 }

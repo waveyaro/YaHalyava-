@@ -4,7 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AdminPreferencesRepository
+import com.example.data.local.ApkAutoUpdater
+import com.example.data.local.ApkDownloadStatus
+import com.example.data.local.GitHubAutoSyncManager
+import com.example.data.local.GitHubReleaseInfo
+import com.example.data.local.GitHubSyncUiState
 import com.example.data.local.YaHalyavaRepository
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import com.example.data.model.AccountAccessStatus
 import com.example.data.model.AccountModerationHelper
 import com.example.data.model.ActiveHolidayState
@@ -137,7 +144,12 @@ class YaHalyavaViewModel(
     private val _jokeIndex = MutableStateFlow(0)
     val jokeIndex: StateFlow<Int> = _jokeIndex.asStateFlow()
 
+    private val _gitHubSyncState = MutableStateFlow(GitHubSyncUiState())
+    val gitHubSyncState: StateFlow<GitHubSyncUiState> = _gitHubSyncState.asStateFlow()
+
     private var timerJob: Job? = null
+    private var apkDownloadJob: Job? = null
+    private var pendingInstallAfterPermission = false
 
     private val clockTickerFlow: Flow<Long> = flow {
         while (true) {
@@ -304,8 +316,23 @@ class YaHalyavaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            val savedFeedVersion = adminPrefs.lastGitHubFeedVersion.first()
+            val savedSyncMillis = adminPrefs.lastGitHubSyncMillis.first()
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                lastFeedVersion = savedFeedVersion,
+                lastSyncMillis = savedSyncMillis
+            )
             val currentLang = adminPrefs.portalLanguage.first()
             repository.syncFromYarPrintSite(currentLang)
+            syncGitHubInternal(manual = false)
+        }
+
+        // Background GitHub auto-sync every 10 minutes while app is active
+        viewModelScope.launch {
+            while (true) {
+                delay(10 * 60_000L)
+                syncGitHubInternal(manual = false)
+            }
         }
 
         // Enforce active session moderation immediately if admin bans/blocks signed-in user or advertiser
@@ -468,6 +495,237 @@ class YaHalyavaViewModel(
                     ru = "Данные с yarprint.pp.ua обновлены с логотипом YaHalyava"
                 )
             )
+        }
+    }
+
+    fun syncGitHubNow(manual: Boolean = true) {
+        viewModelScope.launch {
+            syncGitHubInternal(manual = manual)
+        }
+    }
+
+    fun dismissAppUpdateBanner(versionCode: Int) {
+        viewModelScope.launch {
+            adminPrefs.setDismissedUpdateVersionCode(versionCode)
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(availableUpdate = null)
+        }
+    }
+
+    fun dismissLiveAnnouncement(announcementId: String) {
+        viewModelScope.launch {
+            adminPrefs.setDismissedAnnouncementId(announcementId)
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(liveAnnouncement = null)
+        }
+    }
+
+    private suspend fun syncGitHubInternal(manual: Boolean) {
+        if (_gitHubSyncState.value.isSyncing) return
+        _gitHubSyncState.value = _gitHubSyncState.value.copy(
+            isSyncing = true,
+            lastError = null
+        )
+        try {
+            val result = GitHubAutoSyncManager.fetchUpdates()
+            val now = System.currentTimeMillis()
+            var dealsCount = _gitHubSyncState.value.syncedDealsCount
+            var adsCount = _gitHubSyncState.value.syncedAdsCount
+            var giveawaysCount = _gitHubSyncState.value.syncedGiveawaysCount
+            var feedVersion = _gitHubSyncState.value.lastFeedVersion
+            var activeAnnouncement = _gitHubSyncState.value.liveAnnouncement
+
+            val feed = result.feed
+            if (feed != null) {
+                val stats = repository.syncFromGitHubFeed(feed)
+                dealsCount = stats.dealsUpserted
+                adsCount = stats.adsUpserted
+                giveawaysCount = stats.giveawaysUpserted
+                feedVersion = feed.feedVersion
+                adminPrefs.saveGitHubSyncMetadata(feed.feedVersion, now)
+
+                val dismissedAnnId = adminPrefs.dismissedAnnouncementId.first()
+                val ann = feed.announcement
+                activeAnnouncement = if (ann != null && ann.isActive && ann.id != dismissedAnnId) {
+                    ann
+                } else {
+                    null
+                }
+            }
+
+            val dismissedUpdateCode = adminPrefs.dismissedUpdateVersionCode.first()
+            val candidateRelease = result.latestRelease
+            val updateAvailable = if (
+                candidateRelease != null &&
+                GitHubAutoSyncManager.isUpdateAvailable(candidateRelease) &&
+                candidateRelease.versionCode != dismissedUpdateCode
+            ) {
+                candidateRelease
+            } else {
+                null
+            }
+
+            val syncError = if (feed == null && candidateRelease == null) {
+                result.feedError ?: result.releaseError
+            } else {
+                null
+            }
+
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                isSyncing = false,
+                lastSyncMillis = if (feed != null || candidateRelease != null) now else _gitHubSyncState.value.lastSyncMillis,
+                lastFeedVersion = feedVersion,
+                syncedDealsCount = dealsCount,
+                syncedAdsCount = adsCount,
+                syncedGiveawaysCount = giveawaysCount,
+                liveAnnouncement = activeAnnouncement,
+                availableUpdate = updateAvailable,
+                lastError = syncError
+            )
+
+            if (updateAvailable != null) {
+                startAutomaticApkDownload(updateAvailable, forcePrompt = false)
+            }
+
+            if (manual) {
+                if (syncError == null) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Синхронізовано з GitHub (v$feedVersion): $dealsCount акцій, $adsCount банерів",
+                            de = "Mit GitHub synchronisiert (v$feedVersion): $dealsCount Deals",
+                            en = "Synced with GitHub (v$feedVersion): $dealsCount deals, $adsCount ads",
+                            he = "סונכרן מ-GitHub (v$feedVersion): $dealsCount מבצעים",
+                            fr = "Synchronisé avec GitHub (v$feedVersion) : $dealsCount offres",
+                            ru = "Синхронизировано с GitHub (v$feedVersion): $dealsCount акций, $adsCount баннеров"
+                        )
+                    )
+                } else {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Не вдалося перевірити оновлення на GitHub ($syncError)",
+                            de = "GitHub-Sync fehlgeschlagen ($syncError)",
+                            en = "GitHub sync failed ($syncError)",
+                            he = "סנכרון GitHub נכשל ($syncError)",
+                            fr = "Échec de sync GitHub ($syncError)",
+                            ru = "Не удалось проверить обновления на GitHub ($syncError)"
+                        )
+                    )
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                isSyncing = false,
+                lastError = t.message ?: "SYNC_ERROR"
+            )
+        }
+    }
+
+    fun installOrDownloadAvailableUpdate() {
+        val release = _gitHubSyncState.value.availableUpdate ?: return
+        val appContext = adminPrefs.appContext
+        if (ApkAutoUpdater.isApkCached(appContext, release.versionCode)) {
+            viewModelScope.launch {
+                attemptLaunchInstaller(
+                    release = release,
+                    apkFile = ApkAutoUpdater.targetApkFile(appContext, release.versionCode),
+                    explicitUserTap = true
+                )
+            }
+        } else {
+            startAutomaticApkDownload(release, forcePrompt = true)
+        }
+    }
+
+    fun onAppResumed() {
+        val release = _gitHubSyncState.value.availableUpdate ?: return
+        val appContext = adminPrefs.appContext
+        val canInstall = ApkAutoUpdater.canInstallPackages(appContext)
+        if (!canInstall) return
+        val apkPath = _gitHubSyncState.value.downloadedApkPath
+        val apkFile = if (!apkPath.isNullOrBlank()) File(apkPath) else ApkAutoUpdater.targetApkFile(appContext, release.versionCode)
+        if (!ApkAutoUpdater.isValidApkFile(apkFile)) return
+
+        if (pendingInstallAfterPermission) {
+            pendingInstallAfterPermission = false
+            viewModelScope.launch {
+                attemptLaunchInstaller(release, apkFile, explicitUserTap = true)
+            }
+        } else if (_gitHubSyncState.value.apkDownloadStatus == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL
+            )
+        }
+    }
+
+    private fun startAutomaticApkDownload(release: GitHubReleaseInfo, forcePrompt: Boolean) {
+        if (apkDownloadJob?.isActive == true) return
+        val appContext = adminPrefs.appContext
+        apkDownloadJob = viewModelScope.launch {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = ApkDownloadStatus.DOWNLOADING,
+                apkDownloadProgress = 0,
+                apkDownloadError = null
+            )
+            val downloadResult = ApkAutoUpdater.downloadApk(
+                context = appContext,
+                apkUrl = release.apkUrl,
+                versionCode = release.versionCode
+            ) { pct ->
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(apkDownloadProgress = pct)
+            }
+
+            downloadResult.onSuccess { file ->
+                attemptLaunchInstaller(release, file, explicitUserTap = forcePrompt)
+            }.onFailure { err ->
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    apkDownloadStatus = ApkDownloadStatus.FAILED,
+                    apkDownloadError = err.message ?: "DOWNLOAD_FAILED"
+                )
+            }
+        }
+    }
+
+    private suspend fun attemptLaunchInstaller(
+        release: GitHubReleaseInfo,
+        apkFile: File,
+        explicitUserTap: Boolean
+    ) {
+        val appContext = adminPrefs.appContext
+        if (ApkAutoUpdater.canInstallPackages(appContext)) {
+            val lastPrompted = adminPrefs.lastPromptedUpdateVersionCode.first()
+            val shouldPrompt = explicitUserTap || lastPrompted < release.versionCode
+            if (shouldPrompt) {
+                val launched = ApkAutoUpdater.launchSystemApkInstaller(appContext, apkFile)
+                if (launched) {
+                    adminPrefs.setLastPromptedUpdateVersionCode(release.versionCode)
+                }
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    apkDownloadStatus = if (launched) ApkDownloadStatus.INSTALLER_OPENED else ApkDownloadStatus.READY_TO_INSTALL,
+                    apkDownloadProgress = 100,
+                    downloadedApkPath = apkFile.absolutePath,
+                    apkDownloadError = null
+                )
+            } else {
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL,
+                    apkDownloadProgress = 100,
+                    downloadedApkPath = apkFile.absolutePath,
+                    apkDownloadError = null
+                )
+            }
+        } else {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = ApkDownloadStatus.NEEDS_INSTALL_PERMISSION,
+                apkDownloadProgress = 100,
+                downloadedApkPath = apkFile.absolutePath,
+                apkDownloadError = null
+            )
+            if (explicitUserTap) {
+                pendingInstallAfterPermission = true
+                ApkAutoUpdater.openUnknownSourcesSettings(appContext)
+            }
         }
     }
 

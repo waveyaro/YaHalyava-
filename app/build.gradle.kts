@@ -17,8 +17,18 @@ android {
     applicationId = "com.aistudio.yahalyava.qxzrmk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    val ciVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull()
+      ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+      ?: 1
+    val ciVersionName = (project.findProperty("appVersionName") as? String)
+      ?.takeIf { it.isNotBlank() }
+      ?: if (ciVersionCode > 1) "1.0.$ciVersionCode" else "1.0"
+    versionCode = ciVersionCode
+    versionName = ciVersionName
+
+    buildConfigField("String", "GITHUB_OWNER", "\"waveyaro\"")
+    buildConfigField("String", "GITHUB_REPO", "\"YaHalyava-\"")
+    buildConfigField("String", "GITHUB_BRANCH", "\"main\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

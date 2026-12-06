@@ -67,7 +67,8 @@ data class AdPlacementEntity(
     val durationUnit: String = AdDurationUnit.UNLIMITED.name,
     val expiresAtMillis: Long? = null,
     val clicksCount: Int = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncKey: String = ""
 ) {
     fun isExpiredAt(nowMillis: Long): Boolean {
         val exp = expiresAtMillis ?: return false

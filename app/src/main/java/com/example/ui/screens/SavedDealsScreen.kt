@@ -34,6 +34,7 @@ import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.components.DealFeedCard
 import com.example.ui.components.SocialShareTarget
+import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
@@ -62,18 +63,21 @@ fun SavedDealsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "saved_header") {
-                Text(
-                    text = PortalText.tr(
-                        language,
-                        uk = "Моя скарбничка шари",
-                        de = "Gespeicherte Aktionen",
-                        en = "Saved Deals",
-                        he = "מבצעים שמורים",
-                        fr = "Offres enregistrées",
-                        ru = "Избранные акции"
-                    ),
-                    style = MaterialTheme.typography.headlineMedium
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YaHalyavaLogo(language = language, compact = true)
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Моя скарбничка шари",
+                            de = "Gespeicherte Aktionen",
+                            en = "Saved Deals",
+                            he = "מבצעים שמורים",
+                            fr = "Offres enregistrées",
+                            ru = "Избранные акции"
+                        ),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                }
             }
 
             if (bookmarkedDeals.isEmpty()) {

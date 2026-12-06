@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,14 +48,17 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -65,6 +69,7 @@ import com.example.ui.PortalText
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
+import com.example.ui.theme.InterFamily
 
 val UkraineBlue = Color(0xFF0057B7)
 val UkraineGold = Color(0xFFFFD700)
@@ -212,16 +217,23 @@ fun YaHalyavaWatermarkBadge(
 fun YaHalyavaLogo(
     modifier: Modifier = Modifier,
     showTagline: Boolean = true,
-    language: PortalLanguage = PortalLanguage.UK
+    language: PortalLanguage = PortalLanguage.UK,
+    compact: Boolean = false
 ) {
+    val badgeSize = if (compact) 34.dp else 40.dp
+    val badgeRadius = if (compact) 10.dp else 12.dp
+    val wordmarkSize = if (compact) 18.sp else 20.sp
+    val kickerTopSpace = if (compact) 11.dp else 13.dp
+    val subDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
     Row(
-        modifier = modifier,
+        modifier = modifier.testTag("yahalyava_brand_logo"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(badgeSize)
+                .clip(RoundedCornerShape(badgeRadius))
                 .background(
                     Brush.linearGradient(
                         colors = listOf(CoralPrimary, AmberGold)
@@ -233,52 +245,85 @@ fun YaHalyavaLogo(
                 imageVector = Icons.Rounded.CardGiftcard,
                 contentDescription = stringResource(R.string.cd_brand_logo),
                 tint = Color.White,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(if (compact) 19.dp else 22.dp)
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(verticalArrangement = Arrangement.Center) {
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(
-                        SpanStyle(
+
+        Spacer(modifier = Modifier.width(if (compact) 8.dp else 9.dp))
+
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(verticalArrangement = Arrangement.Center) {
+                Box {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(
+                                SpanStyle(
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            ) {
+                                append("Ya")
+                            }
+                            withStyle(
+                                SpanStyle(
+                                    color = CoralPrimary,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            ) {
+                                append("Halyava")
+                            }
+                        },
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = wordmarkSize,
+                            letterSpacing = (-0.5).sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = kickerTopSpace)
+                    )
+
+                    CompositionLocalProvider(LocalLayoutDirection provides subDirection) {
+                        Text(
+                            text = PortalText.brandWorldTagline(language),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFamily,
+                                fontSize = if (compact) 9.sp else 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.2.sp,
+                                lineHeight = 11.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
                             color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.ExtraBold
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(end = 2.dp)
+                                .testTag("yahalyava_world_kicker")
                         )
-                    ) {
-                        append("Ya")
                     }
-                    withStyle(
-                        SpanStyle(
-                            color = CoralPrimary,
-                            fontWeight = FontWeight.ExtraBold
+                }
+
+                if (showTagline) {
+                    CompositionLocalProvider(LocalLayoutDirection provides subDirection) {
+                        Text(
+                            text = PortalText.brandMotoTagline(language),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = if (compact) 8.sp else 9.sp,
+                                letterSpacing = 0.6.sp,
+                                lineHeight = 11.sp,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            color = EmeraldSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .testTag("yahalyava_moto_tagline")
                         )
-                    ) {
-                        append("Halyava")
                     }
-                },
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    letterSpacing = (-0.5).sp
-                )
-            )
-            if (showTagline) {
-                Text(
-                    text = PortalText.tr(
-                        language,
-                        uk = "ШАРА • СМІХ • ПРИЗИ 🇺🇦",
-                        de = "GRATIS • DEALS • HUMOR",
-                        en = "FREEBIES • DEALS • HUMOR",
-                        he = "חינם • מבצעים • הומור",
-                        fr = "GRATUIT • BONS PLANS • RIRE",
-                        ru = "ХАЛЯВА • ЮМОР • ПРИЗЫ"
-                    ),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        letterSpacing = 0.7.sp
-                    ),
-                    color = EmeraldSecondary
-                )
+                }
             }
         }
     }
@@ -438,7 +483,15 @@ fun YarovoyStudioFooter(
             ) {
                 CreativeUkrainianTridentFlag(modifier = Modifier.size(width = 30.dp, height = 20.dp))
                 Text(
-                    text = "Created by Yarovoy Studio • Made in Ukraine",
+                    text = PortalText.tr(
+                        language,
+                        uk = "made Yarovoy studio • Зроблено в Україні",
+                        de = "made Yarovoy studio • Hergestellt in der Ukraine",
+                        en = "made Yarovoy studio • Made in Ukraine",
+                        he = "made Yarovoy studio • תוצרת אוקראינה",
+                        fr = "made Yarovoy studio • Fabriqué en Ukraine",
+                        ru = "made Yarovoy studio • Сделано в Украине"
+                    ),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 10.5.sp,
                         letterSpacing = 0.4.sp

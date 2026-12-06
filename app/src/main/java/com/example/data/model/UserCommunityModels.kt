@@ -184,7 +184,8 @@ data class GiveawayEntity(
     val winnerUserId: Long? = null,
     val winnerName: String = "",
     val winnerContactSummary: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncKey: String = ""
 )
 
 @Entity(tableName = "giveaway_entries")

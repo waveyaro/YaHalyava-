@@ -124,7 +124,7 @@ fun AdminAuthScreen(
                         contentDescription = stringResource(R.string.cd_back)
                     )
                 }
-                YaHalyavaLogo(showTagline = false, language = language)
+                YaHalyavaLogo(showTagline = true, language = language)
                 Spacer(modifier = Modifier.width(48.dp))
             }
 

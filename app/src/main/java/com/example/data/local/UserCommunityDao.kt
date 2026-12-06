@@ -77,6 +77,9 @@ interface UserCommunityDao {
     @Query("SELECT * FROM giveaways WHERE id = :id LIMIT 1")
     suspend fun getGiveawayById(id: Long): GiveawayEntity?
 
+    @Query("SELECT * FROM giveaways WHERE syncKey != '' AND syncKey = :syncKey LIMIT 1")
+    suspend fun findGiveawayBySyncKey(syncKey: String): GiveawayEntity?
+
     @Query("SELECT COUNT(*) FROM giveaways")
     suspend fun getGiveawayCount(): Int
 

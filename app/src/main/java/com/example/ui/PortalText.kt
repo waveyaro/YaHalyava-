@@ -20,6 +20,24 @@ object PortalText {
         PortalLanguage.RU -> ru
     }
 
+    fun brandWorldTagline(lang: PortalLanguage): String = when (lang) {
+        PortalLanguage.UK -> "світ халяви"
+        PortalLanguage.DE -> "Gratis-Welt"
+        PortalLanguage.EN -> "world of freebies"
+        PortalLanguage.HE -> "עולם החינם"
+        PortalLanguage.FR -> "monde du gratuit"
+        PortalLanguage.RU -> "мир халявы"
+    }
+
+    fun brandMotoTagline(lang: PortalLanguage): String = when (lang) {
+        PortalLanguage.UK -> "ШАРА • СМІХ • ПРИЗИ 🇺🇦"
+        PortalLanguage.DE -> "GRATIS • DEALS • HUMOR"
+        PortalLanguage.EN -> "FREEBIES • DEALS • HUMOR"
+        PortalLanguage.HE -> "חינם • מבצעים • הומור"
+        PortalLanguage.FR -> "GRATUIT • BONS PLANS • RIRE"
+        PortalLanguage.RU -> "ХАЛЯВА • ЮМОР • ПРИЗЫ"
+    }
+
     fun adPromoBannerCopy(lang: PortalLanguage): String = when (lang) {
         PortalLanguage.UK ->
             "😂 ТУТ МОГЛА БУТИ ВАША РЕКЛАМА!\nАле ви ще думаєте…\nА конкуренти вже рекламуються! 🤣\nНе гальмуй — замовляй! YaHalyava"

@@ -16,6 +16,9 @@ interface AdPlacementDao {
     @Query("SELECT * FROM ad_placements WHERE isActive = 1 ORDER BY createdAt DESC")
     fun getActiveAds(): Flow<List<AdPlacementEntity>>
 
+    @Query("SELECT * FROM ad_placements WHERE syncKey != '' AND syncKey = :syncKey LIMIT 1")
+    suspend fun findAdBySyncKey(syncKey: String): AdPlacementEntity?
+
     @Query("SELECT COUNT(*) FROM ad_placements")
     suspend fun getCount(): Int
 

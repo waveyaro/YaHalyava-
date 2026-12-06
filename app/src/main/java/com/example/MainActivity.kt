@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -48,6 +49,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -234,6 +238,17 @@ fun YaHalyavaApp(
         YaHalyavaApplication.setUserContext(firebaseUser?.uid)
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         YaHalyavaApplication.logStartupStage("compose_first_launched_effect")
         attemptAutoSignIn(
@@ -294,6 +309,7 @@ fun YaHalyavaApp(
     val userAuthErrorKey by viewModel.userAuthErrorKey.collectAsStateWithLifecycle()
     val userRecoveryState by viewModel.userRecoveryState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val gitHubSyncState by viewModel.gitHubSyncState.collectAsStateWithLifecycle()
 
     var fcmToken by remember { mutableStateOf("") }
     var topicNewContent by remember { mutableStateOf(true) }
@@ -601,7 +617,11 @@ fun YaHalyavaApp(
                             },
                             unreadAlertsCount = unreadAlertsCount,
                             onOpenCloudAlerts = { showCloudAlertsDialog = true },
-                            onOpenSmartSearch = { showSmartSearchDialog = true }
+                            onOpenSmartSearch = { showSmartSearchDialog = true },
+                            gitHubSyncState = gitHubSyncState,
+                            onInstallAppUpdate = viewModel::installOrDownloadAvailableUpdate,
+                            onDismissAppUpdate = viewModel::dismissAppUpdateBanner,
+                            onDismissLiveAnnouncement = viewModel::dismissLiveAnnouncement
                         )
                     }
 
@@ -891,7 +911,10 @@ fun YaHalyavaApp(
                                         promoCode = promo
                                     )
                                 },
-                                onOpenCloudAlerts = { showCloudAlertsDialog = true }
+                                onOpenCloudAlerts = { showCloudAlertsDialog = true },
+                                gitHubSyncState = gitHubSyncState,
+                                onSyncGitHubNow = { viewModel.syncGitHubNow(manual = true) },
+                                onInstallGitHubUpdateNow = viewModel::installOrDownloadAvailableUpdate
                             )
                         }
                     }

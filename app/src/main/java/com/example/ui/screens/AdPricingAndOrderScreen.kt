@@ -70,6 +70,7 @@ import com.example.data.model.AdvertiserEntity
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.components.DealMediaImage
+import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
@@ -204,8 +205,9 @@ fun AdPricingAndOrderScreen(
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            YaHalyavaLogo(language = language, compact = true)
                             Text(
                                 text = PortalText.tr(
                                     language,

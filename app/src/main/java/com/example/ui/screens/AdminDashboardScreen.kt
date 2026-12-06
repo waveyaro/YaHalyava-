@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.local.GitHubSyncUiState
 import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
 import com.example.data.model.AdDurationUnit
@@ -191,7 +192,10 @@ fun AdminDashboardScreen(
     onGoogleAlertsSignedIn: () -> Unit = {},
     onBroadcastCloudAlert: (com.example.fcm.CloudAlertCategory, String, String, String) -> Unit = { _, _, _, _ -> },
     onSendPersonalGiftAlert: (String, String, String) -> Unit = { _, _, _ -> },
-    onOpenCloudAlerts: () -> Unit = {}
+    onOpenCloudAlerts: () -> Unit = {},
+    gitHubSyncState: GitHubSyncUiState = GitHubSyncUiState(),
+    onSyncGitHubNow: () -> Unit = {},
+    onInstallGitHubUpdateNow: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -263,7 +267,11 @@ fun AdminDashboardScreen(
                             contentDescription = stringResource(R.string.cd_back)
                         )
                     }
-                    YaHalyavaLogo(showTagline = false, language = language)
+                    YaHalyavaLogo(
+                        showTagline = false,
+                        language = language,
+                        compact = true
+                    )
                 }
 
                 Button(
@@ -975,6 +983,15 @@ fun AdminDashboardScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        item(key = "github_autosync_card") {
+                            com.example.ui.components.AdminGitHubAutoSyncCard(
+                                syncState = gitHubSyncState,
+                                language = language,
+                                onSyncNow = onSyncGitHubNow,
+                                onInstallUpdateNow = onInstallGitHubUpdateNow
+                            )
+                        }
+
                         item(key = "fcm_realtime_dispatch_card") {
                             com.example.ui.components.AdminFcmDispatchCard(
                                 language = language,

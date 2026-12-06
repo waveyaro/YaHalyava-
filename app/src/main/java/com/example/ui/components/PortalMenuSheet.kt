@@ -151,7 +151,15 @@ fun PortalMenuSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    YaHalyavaLogo(
+                        language = language,
+                        compact = true,
+                        showTagline = false
+                    )
                     Text(
                         text = PortalText.tr(
                             language,

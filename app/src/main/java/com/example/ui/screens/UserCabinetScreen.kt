@@ -102,6 +102,7 @@ import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
 import com.example.ui.components.CabinetSwitcherBar
 import com.example.ui.components.SocialAuthButtonsCard
+import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.resolveModerationErrorMessage
 import com.example.ui.theme.AmberGold
@@ -334,8 +335,9 @@ private fun UserAuthSection(
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                YaHalyavaLogo(language = language, compact = true)
                 Text(
                     text = PortalText.tr(
                         language,

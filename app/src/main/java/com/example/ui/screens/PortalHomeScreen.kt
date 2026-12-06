@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.GitHubSyncUiState
 import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
@@ -78,6 +79,8 @@ import com.example.data.model.UserAccountEntity
 import com.example.ui.PortalText
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.DealFeedCard
+import com.example.ui.components.GitHubAppUpdateBanner
+import com.example.ui.components.GitHubLiveAnnouncementBanner
 import com.example.ui.components.HeroSpotlightCard
 import com.example.ui.components.HolidayCelebrationBanner
 import com.example.ui.components.MessengersAndReachCard
@@ -123,7 +126,11 @@ fun PortalHomeScreen(
     onOpenUserCabinet: () -> Unit = {},
     unreadAlertsCount: Int = 0,
     onOpenCloudAlerts: () -> Unit = {},
-    onOpenSmartSearch: () -> Unit = {}
+    onOpenSmartSearch: () -> Unit = {},
+    gitHubSyncState: GitHubSyncUiState = GitHubSyncUiState(),
+    onInstallAppUpdate: () -> Unit = {},
+    onDismissAppUpdate: (Int) -> Unit = {},
+    onDismissLiveAnnouncement: (String) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -166,6 +173,30 @@ fun PortalHomeScreen(
                         language = language,
                         isAutoMode = isHolidayAutoMode,
                         onDismiss = { bannerDismissedForHoliday = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+
+            gitHubSyncState.availableUpdate?.let { release ->
+                item(key = "github_update_banner") {
+                    GitHubAppUpdateBanner(
+                        release = release,
+                        syncState = gitHubSyncState,
+                        language = language,
+                        onInstallNow = onInstallAppUpdate,
+                        onDismiss = { onDismissAppUpdate(release.versionCode) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+
+            gitHubSyncState.liveAnnouncement?.let { announcement ->
+                item(key = "github_live_announcement") {
+                    GitHubLiveAnnouncementBanner(
+                        announcement = announcement,
+                        language = language,
+                        onDismiss = { onDismissLiveAnnouncement(announcement.id) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -703,10 +734,15 @@ fun PortalTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        YaHalyavaLogo(language = language)
+        YaHalyavaLogo(
+            language = language,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(end = 4.dp)
+        )
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(

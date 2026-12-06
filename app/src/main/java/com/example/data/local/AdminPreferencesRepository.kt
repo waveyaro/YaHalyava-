@@ -24,6 +24,9 @@ private val Context.adminDataStore: DataStore<Preferences> by preferencesDataSto
 
 class AdminPreferencesRepository(private val context: Context) {
 
+    val appContext: Context
+        get() = context.applicationContext
+
     private object Keys {
         val ADMIN_EMAIL = stringPreferencesKey("admin_email")
         val PASSWORD_SALT = stringPreferencesKey("password_salt")
@@ -43,6 +46,11 @@ class AdminPreferencesRepository(private val context: Context) {
         val FCM_TOPIC_NEW_CONTENT = booleanPreferencesKey("fcm_topic_new_content")
         val FCM_TOPIC_SITE_UPDATES = booleanPreferencesKey("fcm_topic_site_updates")
         val FCM_TOPIC_GIFT_ALERTS = booleanPreferencesKey("fcm_topic_gift_alerts")
+        val LAST_GITHUB_FEED_VERSION = intPreferencesKey("last_github_feed_version")
+        val LAST_GITHUB_SYNC_MILLIS = longPreferencesKey("last_github_sync_millis")
+        val DISMISSED_UPDATE_VERSION_CODE = intPreferencesKey("dismissed_update_version_code")
+        val LAST_PROMPTED_UPDATE_VERSION_CODE = intPreferencesKey("last_prompted_update_version_code")
+        val DISMISSED_ANNOUNCEMENT_ID = stringPreferencesKey("dismissed_announcement_id")
     }
 
     companion object {
@@ -110,6 +118,26 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val fcmTopicGiftAlerts: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.FCM_TOPIC_GIFT_ALERTS] ?: true
+    }
+
+    val lastGitHubFeedVersion: Flow<Int> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.LAST_GITHUB_FEED_VERSION] ?: 0
+    }
+
+    val lastGitHubSyncMillis: Flow<Long> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.LAST_GITHUB_SYNC_MILLIS] ?: 0L
+    }
+
+    val dismissedUpdateVersionCode: Flow<Int> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.DISMISSED_UPDATE_VERSION_CODE] ?: 0
+    }
+
+    val lastPromptedUpdateVersionCode: Flow<Int> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.LAST_PROMPTED_UPDATE_VERSION_CODE] ?: 0
+    }
+
+    val dismissedAnnouncementId: Flow<String> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.DISMISSED_ANNOUNCEMENT_ID] ?: ""
     }
 
     suspend fun setLanguage(language: PortalLanguage) {
@@ -180,6 +208,31 @@ class AdminPreferencesRepository(private val context: Context) {
             prefs[Keys.FCM_TOPIC_NEW_CONTENT] = newContent
             prefs[Keys.FCM_TOPIC_SITE_UPDATES] = siteUpdates
             prefs[Keys.FCM_TOPIC_GIFT_ALERTS] = giftAlerts
+        }
+    }
+
+    suspend fun saveGitHubSyncMetadata(feedVersion: Int, syncedAtMillis: Long) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.LAST_GITHUB_FEED_VERSION] = feedVersion
+            prefs[Keys.LAST_GITHUB_SYNC_MILLIS] = syncedAtMillis
+        }
+    }
+
+    suspend fun setDismissedUpdateVersionCode(versionCode: Int) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_UPDATE_VERSION_CODE] = versionCode
+        }
+    }
+
+    suspend fun setLastPromptedUpdateVersionCode(versionCode: Int) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.LAST_PROMPTED_UPDATE_VERSION_CODE] = versionCode
+        }
+    }
+
+    suspend fun setDismissedAnnouncementId(announcementId: String) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_ANNOUNCEMENT_ID] = announcementId
         }
     }
 

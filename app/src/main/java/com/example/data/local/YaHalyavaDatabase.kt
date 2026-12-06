@@ -36,7 +36,7 @@ import com.example.data.model.UserSubmissionEntity
         GiveawayEntryEntity::class,
         HolidayEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class YaHalyavaDatabase : RoomDatabase() {
@@ -319,6 +319,14 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE deals ADD COLUMN syncKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE ad_placements ADD COLUMN syncKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE giveaways ADD COLUMN syncKey TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): YaHalyavaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -334,7 +342,8 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
-                        MIGRATION_8_9
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
