@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AdminPreferencesRepository
 import com.example.data.local.YaHalyavaRepository
+import com.example.data.model.AccountAccessStatus
+import com.example.data.model.AccountModerationHelper
 import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
 import com.example.data.model.AdOrderEntity
@@ -28,6 +30,8 @@ import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import com.example.data.model.resolveActiveHolidayState
 import com.example.data.model.resolveEffectiveHoliday
+import com.example.firebase.SocialAuthProfile
+import com.example.ui.components.resolveModerationErrorMessage
 import java.util.Calendar
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -288,6 +292,9 @@ class YaHalyavaViewModel(
     val allUsersForAdmin: StateFlow<List<UserAccountEntity>> = repository.allUsers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allAdvertisersForAdmin: StateFlow<List<AdvertiserEntity>> = repository.allAdvertisers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val allSubmissionsForAdmin: StateFlow<List<UserSubmissionEntity>> = repository.allUserSubmissions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -299,6 +306,36 @@ class YaHalyavaViewModel(
             repository.ensureSeeded()
             val currentLang = adminPrefs.portalLanguage.first()
             repository.syncFromYarPrintSite(currentLang)
+        }
+
+        // Enforce active session moderation immediately if admin bans/blocks signed-in user or advertiser
+        viewModelScope.launch {
+            currentUser.collectLatest { user ->
+                if (user != null && user.accessStatus() != AccountAccessStatus.ACTIVE) {
+                    adminPrefs.setUserSessionId(null)
+                    val key = if (user.accessStatus() == AccountAccessStatus.TEMP_BANNED) {
+                        AccountModerationHelper.encodeTempBanError(user.banUntilMillis ?: System.currentTimeMillis(), user.banReason)
+                    } else {
+                        AccountModerationHelper.encodePermanentBlockError(user.banReason)
+                    }
+                    _userAuthErrorKey.value = key
+                    resolveModerationErrorMessage(key, language.value)?.let { postStatusMessage(it) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            currentAdvertiser.collectLatest { adv ->
+                if (adv != null && adv.accessStatus() != AccountAccessStatus.ACTIVE) {
+                    adminPrefs.setAdvertiserSessionId(null)
+                    val key = if (adv.accessStatus() == AccountAccessStatus.TEMP_BANNED) {
+                        AccountModerationHelper.encodeTempBanError(adv.banUntilMillis ?: System.currentTimeMillis(), adv.banReason)
+                    } else {
+                        AccountModerationHelper.encodePermanentBlockError(adv.banReason)
+                    }
+                    _advertiserAuthErrorKey.value = key
+                    resolveModerationErrorMessage(key, language.value)?.let { postStatusMessage(it) }
+                }
+            }
         }
 
         // Timed automatic joke rotation controlled by Admin settings
@@ -610,10 +647,16 @@ class YaHalyavaViewModel(
     }
 
     // Advertiser Cabinet Actions
-    fun registerAdvertiser(companyName: String, email: String, password: String) {
+    fun registerAdvertiser(
+        companyName: String,
+        email: String,
+        password: String,
+        phone: String = "",
+        messengerHandle: String = ""
+    ) {
         viewModelScope.launch {
             _advertiserAuthErrorKey.value = null
-            repository.registerAdvertiser(companyName, email, password)
+            repository.registerAdvertiser(companyName, email, password, phone, messengerHandle)
                 .onSuccess { advertiser ->
                     adminPrefs.setAdvertiserSessionId(advertiser.id)
                     postStatusMessage(
@@ -644,6 +687,38 @@ class YaHalyavaViewModel(
                 .onFailure { err ->
                     _advertiserAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
                 }
+        }
+    }
+
+    fun loginAdvertiserWithSocial(profile: SocialAuthProfile) {
+        viewModelScope.launch {
+            _advertiserAuthErrorKey.value = null
+            repository.loginOrRegisterAdvertiserWithProvider(
+                provider = profile.provider,
+                providerUserId = profile.providerUserId,
+                displayName = profile.displayName,
+                emailInput = profile.email,
+                phoneInput = profile.phone,
+                messengerHandle = profile.messengerHandle
+            ).onSuccess { (advertiser, isNew) ->
+                adminPrefs.setAdvertiserSessionId(advertiser.id)
+                if (isNew) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Рекламний кабінет створено через ${profile.provider.displayLabel}: ${advertiser.companyName}",
+                            de = "Werbekonto über ${profile.provider.displayLabel} erstellt!",
+                            en = "Advertiser account created via ${profile.provider.displayLabel}!",
+                            he = "חשבון מפרסם נוצר דרך ${profile.provider.displayLabel}!",
+                            fr = "Compte annonceur créé via ${profile.provider.displayLabel} !",
+                            ru = "Рекламный кабинет создан через ${profile.provider.displayLabel}: ${advertiser.companyName}"
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _advertiserAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
+                resolveModerationErrorMessage(err.message, language.value)?.let { postStatusMessage(it) }
+            }
         }
     }
 
@@ -918,6 +993,80 @@ class YaHalyavaViewModel(
         }
     }
 
+    fun loginUserWithSocial(profile: SocialAuthProfile) {
+        viewModelScope.launch {
+            _userAuthErrorKey.value = null
+            repository.loginOrRegisterUserWithProvider(
+                provider = profile.provider,
+                providerUserId = profile.providerUserId,
+                displayName = profile.displayName,
+                emailInput = profile.email,
+                phoneInput = profile.phone,
+                messengerHandle = profile.messengerHandle
+            ).onSuccess { (user, isNew) ->
+                adminPrefs.setUserSessionId(user.id)
+                if (isNew) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Вітаємо у YaHalyava через ${profile.provider.displayLabel}, ${user.fullName}! +${user.bonusPoints} монет 🎉",
+                            de = "Willkommen über ${profile.provider.displayLabel}, ${user.fullName}! 🎉",
+                            en = "Welcome via ${profile.provider.displayLabel}, ${user.fullName}! +${user.bonusPoints} pts 🎉",
+                            he = "ברוך הבא דרך ${profile.provider.displayLabel}, ${user.fullName}! 🎉",
+                            fr = "Bienvenue via ${profile.provider.displayLabel}, ${user.fullName} ! 🎉",
+                            ru = "Добро пожаловать через ${profile.provider.displayLabel}, ${user.fullName}! +${user.bonusPoints} монет 🎉"
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _userAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
+                resolveModerationErrorMessage(err.message, language.value)?.let { postStatusMessage(it) }
+            }
+        }
+    }
+
+    fun switchUserToAdvertiserCabinet(onReadyToNavigate: () -> Unit) {
+        val user = currentUser.value
+        if (user == null) {
+            onReadyToNavigate()
+            return
+        }
+        viewModelScope.launch {
+            repository.switchOrCreateAdvertiserFromUser(user.id)
+                .onSuccess { advertiser ->
+                    adminPrefs.setAdvertiserSessionId(advertiser.id)
+                    _advertiserAuthErrorKey.value = null
+                    onReadyToNavigate()
+                }
+                .onFailure { err ->
+                    val errMsg = resolveModerationErrorMessage(err.message, language.value)
+                        ?: PortalText.tr(language.value, "Не вдалося відкрити рекламний кабінет.", "Werbekonto konnte nicht geöffnet werden.", "Could not switch to advertiser cabinet.", "לא ניתן לפתוח חשבון מפרסם.", "Impossible d'ouvrir l'espace annonceur.", "Не удалось переключиться в рекламный кабинет.")
+                    postStatusMessage(errMsg)
+                }
+        }
+    }
+
+    fun switchAdvertiserToUserCabinet(onReadyToNavigate: () -> Unit) {
+        val advertiser = currentAdvertiser.value
+        if (advertiser == null || currentUser.value != null) {
+            onReadyToNavigate()
+            return
+        }
+        viewModelScope.launch {
+            repository.switchOrCreateUserFromAdvertiser(advertiser.id)
+                .onSuccess { user ->
+                    adminPrefs.setUserSessionId(user.id)
+                    _userAuthErrorKey.value = null
+                    onReadyToNavigate()
+                }
+                .onFailure { err ->
+                    val errMsg = resolveModerationErrorMessage(err.message, language.value)
+                        ?: PortalText.tr(language.value, "Не вдалося відкрити кабінет користувача.", "Mitgliederkonto nicht geöffnet.", "Could not switch to member cabinet.", "לא ניתן לפתוח חשבון חבר.", "Impossible d'ouvrir l'espace membre.", "Не удалось переключиться в кабинет пользователя.")
+                    postStatusMessage(errMsg)
+                }
+        }
+    }
+
     fun loginUser(contact: String, password: String) {
         viewModelScope.launch {
             _userAuthErrorKey.value = null
@@ -1109,6 +1258,9 @@ class YaHalyavaViewModel(
     fun adminSaveUser(user: UserAccountEntity) {
         viewModelScope.launch {
             repository.adminUpdateUser(user)
+            if (user.accessStatus() != AccountAccessStatus.ACTIVE && currentUser.value?.id == user.id) {
+                adminPrefs.setUserSessionId(null)
+            }
             postStatusMessage(
                 PortalText.tr(language.value, "Дані користувача оновлено", "Nutzer aktualisiert", "User updated", "המשתמש עודכן", "Utilisateur mis à jour", "Данные пользователя обновлены")
             )
@@ -1117,10 +1269,36 @@ class YaHalyavaViewModel(
 
     fun adminToggleUserActive(user: UserAccountEntity, active: Boolean) {
         viewModelScope.launch {
-            repository.adminUpdateUser(user.copy(isActive = active))
+            repository.adminUpdateUser(
+                user.copy(
+                    isActive = active,
+                    banUntilMillis = if (active) null else user.banUntilMillis,
+                    banReason = if (active) "" else user.banReason
+                )
+            )
             if (!active && currentUser.value?.id == user.id) {
                 adminPrefs.setUserSessionId(null)
             }
+        }
+    }
+
+    fun adminModerateUser(userId: Long, allowLogin: Boolean, banUntilMillis: Long?, reason: String) {
+        viewModelScope.launch {
+            val updated = repository.adminModerateUser(userId, allowLogin, banUntilMillis, reason)
+            if (updated != null && updated.accessStatus() != AccountAccessStatus.ACTIVE && currentUser.value?.id == userId) {
+                adminPrefs.setUserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = if (allowLogin && banUntilMillis == null) "Вхід користувачу дозволено" else "Обмеження доступу застосовано",
+                    de = if (allowLogin && banUntilMillis == null) "Zugang erlaubt" else "Sperre angewendet",
+                    en = if (allowLogin && banUntilMillis == null) "User login allowed" else "Access restriction applied",
+                    he = if (allowLogin && banUntilMillis == null) "הכניסה אושרה" else "הגבלת גישה הופעלה",
+                    fr = if (allowLogin && banUntilMillis == null) "Connexion autorisée" else "Restriction appliquée",
+                    ru = if (allowLogin && banUntilMillis == null) "Вход пользователю разрешён" else "Ограничение доступа применено"
+                )
+            )
         }
     }
 
@@ -1130,6 +1308,47 @@ class YaHalyavaViewModel(
                 adminPrefs.setUserSessionId(null)
             }
             repository.adminDeleteUser(userId)
+        }
+    }
+
+    fun adminSaveAdvertiser(advertiser: AdvertiserEntity) {
+        viewModelScope.launch {
+            repository.adminUpdateAdvertiser(advertiser)
+            if (advertiser.accessStatus() != AccountAccessStatus.ACTIVE && currentAdvertiser.value?.id == advertiser.id) {
+                adminPrefs.setAdvertiserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(language.value, "Дані рекламодавця оновлено", "Werbekunde aktualisiert", "Advertiser updated", "המפרסם עודכן", "Annonceur mis à jour", "Данные рекламодателя обновлены")
+            )
+        }
+    }
+
+    fun adminModerateAdvertiser(advertiserId: Long, allowLogin: Boolean, banUntilMillis: Long?, reason: String) {
+        viewModelScope.launch {
+            val updated = repository.adminModerateAdvertiser(advertiserId, allowLogin, banUntilMillis, reason)
+            if (updated != null && updated.accessStatus() != AccountAccessStatus.ACTIVE && currentAdvertiser.value?.id == advertiserId) {
+                adminPrefs.setAdvertiserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = if (allowLogin && banUntilMillis == null) "Вхід рекламодавцю дозволено" else "Блокування рекламодавця застосовано",
+                    de = if (allowLogin && banUntilMillis == null) "Werbezugang erlaubt" else "Werbesperre angewendet",
+                    en = if (allowLogin && banUntilMillis == null) "Advertiser login allowed" else "Advertiser restriction applied",
+                    he = if (allowLogin && banUntilMillis == null) "כניסת מפרסם אושרה" else "חסימת מפרסם הופעלה",
+                    fr = if (allowLogin && banUntilMillis == null) "Accès annonceur autorisé" else "Restriction appliquée",
+                    ru = if (allowLogin && banUntilMillis == null) "Вход рекламодателю разрешён" else "Блокировка рекламодателя применена"
+                )
+            )
+        }
+    }
+
+    fun adminDeleteAdvertiser(advertiserId: Long) {
+        viewModelScope.launch {
+            if (currentAdvertiser.value?.id == advertiserId) {
+                adminPrefs.setAdvertiserSessionId(null)
+            }
+            repository.adminDeleteAdvertiser(advertiserId)
         }
     }
 

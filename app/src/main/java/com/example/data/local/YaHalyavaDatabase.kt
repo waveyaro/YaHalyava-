@@ -36,7 +36,7 @@ import com.example.data.model.UserSubmissionEntity
         GiveawayEntryEntity::class,
         HolidayEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class YaHalyavaDatabase : RoomDatabase() {
@@ -301,6 +301,24 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_accounts ADD COLUMN authProvider TEXT NOT NULL DEFAULT 'EMAIL_PHONE'")
+                db.execSQL("ALTER TABLE user_accounts ADD COLUMN providerUserId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE user_accounts ADD COLUMN messengerHandle TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE user_accounts ADD COLUMN banUntilMillis INTEGER")
+                db.execSQL("ALTER TABLE user_accounts ADD COLUMN banReason TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN isActive INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN authProvider TEXT NOT NULL DEFAULT 'EMAIL_PHONE'")
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN providerUserId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN messengerHandle TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN banUntilMillis INTEGER")
+                db.execSQL("ALTER TABLE advertisers ADD COLUMN banReason TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): YaHalyavaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -315,7 +333,8 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9
                     )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

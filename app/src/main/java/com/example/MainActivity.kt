@@ -288,6 +288,7 @@ fun YaHalyavaApp(
     val activeGiveaways by viewModel.activeGiveaways.collectAsStateWithLifecycle()
     val allGiveawayEntries by viewModel.allGiveawayEntries.collectAsStateWithLifecycle()
     val allUsersAdmin by viewModel.allUsersForAdmin.collectAsStateWithLifecycle()
+    val allAdvertisersAdmin by viewModel.allAdvertisersForAdmin.collectAsStateWithLifecycle()
     val allSubmissionsAdmin by viewModel.allSubmissionsForAdmin.collectAsStateWithLifecycle()
     val allGiveawaysAdmin by viewModel.allGiveawaysForAdmin.collectAsStateWithLifecycle()
     val userAuthErrorKey by viewModel.userAuthErrorKey.collectAsStateWithLifecycle()
@@ -695,6 +696,16 @@ fun YaHalyavaApp(
                                     launchSingleTop = true
                                 }
                             },
+                            onSocialAuth = viewModel::loginAdvertiserWithSocial,
+                            onSwitchToUserCabinet = {
+                                viewModel.switchAdvertiserToUserCabinet {
+                                    navController.navigate(Routes.USER_CABINET) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onShowMessage = viewModel::postStatusMessage,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -726,6 +737,15 @@ fun YaHalyavaApp(
                                 navController.navigate(Routes.detail(deal.id))
                             },
                             onShowMessage = viewModel::postStatusMessage,
+                            onSocialAuth = viewModel::loginUserWithSocial,
+                            onSwitchToAdvertiserCabinet = {
+                                viewModel.switchUserToAdvertiserCabinet {
+                                    navController.navigate(Routes.ADVERTISER_CABINET) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -822,12 +842,17 @@ fun YaHalyavaApp(
                                 onSaveHoliday = viewModel::saveHoliday,
                                 onDeleteCustomHoliday = viewModel::deleteCustomHoliday,
                                 users = allUsersAdmin,
+                                advertisers = allAdvertisersAdmin,
                                 userSubmissions = allSubmissionsAdmin,
                                 giveaways = allGiveawaysAdmin,
                                 giveawayEntries = allGiveawayEntries,
                                 onAdminSaveUser = viewModel::adminSaveUser,
                                 onAdminToggleUserActive = viewModel::adminToggleUserActive,
+                                onAdminModerateUser = viewModel::adminModerateUser,
                                 onAdminDeleteUser = viewModel::adminDeleteUser,
+                                onAdminSaveAdvertiser = viewModel::adminSaveAdvertiser,
+                                onAdminModerateAdvertiser = viewModel::adminModerateAdvertiser,
+                                onAdminDeleteAdvertiser = viewModel::adminDeleteAdvertiser,
                                 onAdminApproveSubmission = viewModel::adminApproveAndPublishSubmission,
                                 onAdminRejectSubmission = viewModel::adminRejectSubmission,
                                 onAdminToggleSubmissionEnabled = viewModel::adminToggleSubmissionEnabled,

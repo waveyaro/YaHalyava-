@@ -83,6 +83,7 @@ import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
 import com.example.data.model.AdPricingPlanEntity
 import com.example.data.model.AdType
+import com.example.data.model.AdvertiserEntity
 import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
@@ -166,12 +167,17 @@ fun AdminDashboardScreen(
     onSaveHoliday: (HolidayEntity) -> Unit = {},
     onDeleteCustomHoliday: (HolidayEntity) -> Unit = {},
     users: List<UserAccountEntity> = emptyList(),
+    advertisers: List<AdvertiserEntity> = emptyList(),
     userSubmissions: List<UserSubmissionEntity> = emptyList(),
     giveaways: List<GiveawayEntity> = emptyList(),
     giveawayEntries: List<GiveawayEntryEntity> = emptyList(),
     onAdminSaveUser: (UserAccountEntity) -> Unit = {},
     onAdminToggleUserActive: (UserAccountEntity, Boolean) -> Unit = { _, _ -> },
+    onAdminModerateUser: (Long, Boolean, Long?, String) -> Unit = { _, _, _, _ -> },
     onAdminDeleteUser: (Long) -> Unit = {},
+    onAdminSaveAdvertiser: (AdvertiserEntity) -> Unit = {},
+    onAdminModerateAdvertiser: (Long, Boolean, Long?, String) -> Unit = { _, _, _, _ -> },
+    onAdminDeleteAdvertiser: (Long) -> Unit = {},
     onAdminApproveSubmission: (UserSubmissionEntity) -> Unit = {},
     onAdminRejectSubmission: (UserSubmissionEntity) -> Unit = {},
     onAdminToggleSubmissionEnabled: (UserSubmissionEntity, Boolean) -> Unit = { _, _ -> },
@@ -442,7 +448,7 @@ fun AdminDashboardScreen(
                 Tab(
                     selected = selectedTab == 4,
                     onClick = { selectedTab = 4 },
-                    text = { Text("${PortalText.tr(language, "Користувачі", "Nutzer", "Users", "משתמשים", "Membres", "Люди")} (${users.size})") },
+                    text = { Text("${PortalText.tr(language, "Люди й бізнес", "Konten", "Accounts", "חשבונות", "Comptes", "Аккаунты")} (${users.size + advertisers.size})") },
                     icon = { Icon(Icons.Rounded.Group, contentDescription = null) },
                     modifier = Modifier.testTag("admin_tab_users")
                 )
@@ -942,12 +948,17 @@ fun AdminDashboardScreen(
                     AdminCommunityManagementTab(
                         language = language,
                         users = users,
+                        advertisers = advertisers,
                         submissions = userSubmissions,
                         giveaways = giveaways,
                         giveawayEntries = giveawayEntries,
                         onSaveUser = onAdminSaveUser,
                         onToggleUserActive = onAdminToggleUserActive,
+                        onModerateUser = onAdminModerateUser,
                         onDeleteUser = { user -> onAdminDeleteUser(user.id) },
+                        onSaveAdvertiser = onAdminSaveAdvertiser,
+                        onModerateAdvertiser = onAdminModerateAdvertiser,
+                        onDeleteAdvertiser = { adv -> onAdminDeleteAdvertiser(adv.id) },
                         onApproveSubmission = onAdminApproveSubmission,
                         onRejectSubmission = onAdminRejectSubmission,
                         onToggleSubmissionEnabled = onAdminToggleSubmissionEnabled,

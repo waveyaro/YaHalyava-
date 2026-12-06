@@ -68,9 +68,13 @@ import com.example.data.model.AdOrderEntity
 import com.example.data.model.AdOrderStatus
 import com.example.data.model.AdvertiserEntity
 import com.example.data.model.PortalLanguage
+import com.example.firebase.SocialAuthProfile
 import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
+import com.example.ui.components.CabinetSwitcherBar
+import com.example.ui.components.SocialAuthButtonsCard
 import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.resolveModerationErrorMessage
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -83,13 +87,16 @@ fun AdvertiserCabinetScreen(
     authErrorKey: String?,
     recoveryState: RecoveryUiState,
     onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String) -> Unit,
+    onRegister: (String, String, String, String, String) -> Unit,
     onLogout: () -> Unit,
     onClearAuthError: () -> Unit,
     onStartRecovery: (String) -> Unit,
     onConfirmRecovery: (String, String, String) -> Unit,
     onResetRecovery: () -> Unit,
     onOpenAdPricing: () -> Unit,
+    onSocialAuth: (SocialAuthProfile) -> Unit = {},
+    onSwitchToUserCabinet: () -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -149,6 +156,13 @@ fun AdvertiserCabinetScreen(
                 }
             }
 
+            CabinetSwitcherBar(
+                language = language,
+                isAdvertiserSelected = true,
+                onSelectUserCabinet = onSwitchToUserCabinet,
+                onSelectAdvertiserCabinet = {}
+            )
+
             if (currentAdvertiser == null) {
                 AdvertiserAuthSection(
                     language = language,
@@ -156,6 +170,8 @@ fun AdvertiserCabinetScreen(
                     recoveryState = recoveryState,
                     onLogin = onLogin,
                     onRegister = onRegister,
+                    onSocialAuth = onSocialAuth,
+                    onShowMessage = onShowMessage,
                     onClearAuthError = onClearAuthError,
                     onStartRecovery = onStartRecovery,
                     onConfirmRecovery = onConfirmRecovery,
@@ -182,11 +198,18 @@ fun AdvertiserCabinetScreen(
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.ExtraBold
                                 )
-                                Text(
-                                    text = currentAdvertiser.email,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                val contactSummary = listOfNotNull(
+                                    currentAdvertiser.email.takeIf { it.isNotBlank() },
+                                    currentAdvertiser.phone.takeIf { it.isNotBlank() },
+                                    currentAdvertiser.messengerHandle.takeIf { it.isNotBlank() }
+                                ).joinToString(" • ")
+                                if (contactSummary.isNotBlank()) {
+                                    Text(
+                                        text = contactSummary,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Button(
                                     onClick = onOpenAdPricing,
                                     shape = RoundedCornerShape(12.dp),
@@ -331,7 +354,9 @@ private fun AdvertiserAuthSection(
     authErrorKey: String?,
     recoveryState: RecoveryUiState,
     onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String) -> Unit,
+    onRegister: (String, String, String, String, String) -> Unit,
+    onSocialAuth: (SocialAuthProfile) -> Unit,
+    onShowMessage: (String) -> Unit,
     onClearAuthError: () -> Unit,
     onStartRecovery: (String) -> Unit,
     onConfirmRecovery: (String, String, String) -> Unit,
@@ -342,6 +367,8 @@ private fun AdvertiserAuthSection(
 
     var companyName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var messengerHandle by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -358,6 +385,16 @@ private fun AdvertiserAuthSection(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        SocialAuthButtonsCard(
+            language = language,
+            isAdvertiserFlow = true,
+            onAuthenticated = onSocialAuth,
+            onMessage = { msg ->
+                localError = msg
+                onShowMessage(msg)
+            }
+        )
+
         TabRow(selectedTabIndex = modeTab) {
             Tab(
                 selected = modeTab == 0,
@@ -391,10 +428,13 @@ private fun AdvertiserAuthSection(
             )
         }
 
-        val resolvedAuthError = localError ?: when (authErrorKey) {
-            "INVALID_CREDENTIALS" -> PortalText.tr(language, "Невірний Email або пароль.", "E-Mail oder Passwort falsch.", "Invalid email or password.", "אימייל או סיסמה שגויים.", "Identifiants invalides.", "Неверный Email или пароль.")
+        val resolvedAuthError = localError ?: resolveModerationErrorMessage(authErrorKey, language) ?: when (authErrorKey) {
+            "INVALID_CREDENTIALS" -> PortalText.tr(language, "Невірний Email/телефон або пароль.", "E-Mail oder Passwort falsch.", "Invalid credentials.", "פרטי התחברות שגויים.", "Identifiants invalides.", "Неверный Email/телефон или пароль.")
             "EMAIL_EXISTS" -> PortalText.tr(language, "Акаунт із цим Email вже існує.", "E-Mail bereits registriert.", "Email already registered.", "אימייל כבר קיים.", "E-mail déjà utilisé.", "Этот Email уже зарегистрирован.")
+            "PHONE_EXISTS" -> PortalText.tr(language, "Акаунт із цим телефоном вже існує.", "Telefon bereits registriert.", "Phone already registered.", "הטלפון כבר קיים.", "Téléphone déjà utilisé.", "Этот телефон уже зарегистрирован.")
+            "CONTACT_REQUIRED" -> PortalText.tr(language, "Вкажіть Email або телефон.", "E-Mail oder Telefon erforderlich.", "Provide Email or Phone.", "יש להזין אימייל או טלפון.", "E-mail ou téléphone requis.", "Укажите Email или телефон.")
             "INVALID_EMAIL" -> PortalText.tr(language, "Введіть коректний Email.", "Ungültige E-Mail.", "Enter a valid email.", "הזן אימייל תקין.", "E-mail invalide.", "Введите корректный Email.")
+            "INVALID_PHONE" -> PortalText.tr(language, "Некоректний номер телефону.", "Ungültige Telefonnummer.", "Invalid phone number.", "מספר טלפון לא תקין.", "Numéro invalide.", "Некорректный номер телефона.")
             "EMPTY_COMPANY" -> PortalText.tr(language, "Введіть назву бренду або компанії.", "Firmennamen eingeben.", "Enter brand or company name.", "הזן שם חברה.", "Nom de l'entreprise.", "Введите название бренда или компании.")
             "PASSWORD_TOO_SHORT" -> PortalText.tr(language, "Пароль має містити мінімум 6 символів.", "Mindestens 6 Zeichen.", "Password must be at least 6 chars.", "לפחות 6 תווים.", "6 caractères minimum.", "Пароль должен быть не короче 6 символов.")
             else -> null
@@ -418,7 +458,19 @@ private fun AdvertiserAuthSection(
                                 localError = null
                                 onClearAuthError()
                             },
-                            label = { Text("Email") },
+                            label = {
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Email або телефон",
+                                        de = "E-Mail oder Telefon",
+                                        en = "Email or Phone",
+                                        he = "אימייל או טלפון",
+                                        fr = "E-mail ou téléphone",
+                                        ru = "Email или телефон"
+                                    )
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
@@ -521,7 +573,7 @@ private fun AdvertiserAuthSection(
                                 localError = null
                                 onClearAuthError()
                             },
-                            label = { Text("Email *") },
+                            label = { Text("Email") },
                             leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
@@ -529,6 +581,31 @@ private fun AdvertiserAuthSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("advertiser_reg_email")
+                        )
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = {
+                                phone = it
+                                localError = null
+                                onClearAuthError()
+                            },
+                            label = { Text(PortalText.tr(language, "Телефон (або для месенджера)", "Telefon", "Phone (optional)", "טלפון", "Téléphone", "Телефон (по желанию)")) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("advertiser_reg_phone")
+                        )
+                        OutlinedTextField(
+                            value = messengerHandle,
+                            onValueChange = { messengerHandle = it },
+                            label = { Text(PortalText.tr(language, "Telegram / Viber / WhatsApp (@нік)", "Messenger (@Handle)", "Telegram / Viber / WhatsApp (@handle)", "קישור מסנג'ר", "Messagerie (@pseudo)", "Telegram / Viber / WhatsApp (@ник)")) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("advertiser_reg_messenger")
                         )
                         OutlinedTextField(
                             value = password,
@@ -598,7 +675,7 @@ private fun AdvertiserAuthSection(
                                     localError = PortalText.tr(language, "Паролі не співпадають.", "Passwörter stimmen nicht überein.", "Passwords do not match.", "הסיסמאות אינן תואמות.", "Mots de passe différents.", "Пароли не совпадают.")
                                     return@Button
                                 }
-                                onRegister(companyName, email, password)
+                                onRegister(companyName, email, password, phone, messengerHandle)
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),

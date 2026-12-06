@@ -97,9 +97,13 @@ import com.example.data.model.PortalLanguage
 import com.example.data.model.SubmissionStatus
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
+import com.example.firebase.SocialAuthProfile
 import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
+import com.example.ui.components.CabinetSwitcherBar
+import com.example.ui.components.SocialAuthButtonsCard
 import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.resolveModerationErrorMessage
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -151,6 +155,8 @@ fun UserCabinetScreen(
     onJoinGiveaway: (Long) -> Unit,
     onOpenDeal: (DealEntity) -> Unit,
     onShowMessage: (String) -> Unit,
+    onSocialAuth: (SocialAuthProfile) -> Unit = {},
+    onSwitchToAdvertiserCabinet: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -213,6 +219,13 @@ fun UserCabinetScreen(
                 }
             }
 
+            CabinetSwitcherBar(
+                language = language,
+                isAdvertiserSelected = false,
+                onSelectUserCabinet = {},
+                onSelectAdvertiserCabinet = onSwitchToAdvertiserCabinet
+            )
+
             if (currentUser == null) {
                 UserAuthSection(
                     language = language,
@@ -220,6 +233,8 @@ fun UserCabinetScreen(
                     recoveryState = recoveryState,
                     onLogin = onLogin,
                     onRegister = onRegister,
+                    onSocialAuth = onSocialAuth,
+                    onShowMessage = onShowMessage,
                     onClearAuthError = onClearAuthError,
                     onStartRecovery = onStartRecovery,
                     onConfirmRecovery = onConfirmRecovery,
@@ -240,6 +255,7 @@ fun UserCabinetScreen(
                     onDeleteSubmission = onDeleteSubmission,
                     onJoinGiveaway = onJoinGiveaway,
                     onOpenDeal = onOpenDeal,
+                    onSwitchToAdvertiserCabinet = onSwitchToAdvertiserCabinet,
                     onShowMessage = onShowMessage
                 )
             }
@@ -254,6 +270,8 @@ private fun UserAuthSection(
     recoveryState: RecoveryUiState,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String, String, String, Boolean, String) -> Unit,
+    onSocialAuth: (SocialAuthProfile) -> Unit,
+    onShowMessage: (String) -> Unit,
     onClearAuthError: () -> Unit,
     onStartRecovery: (String) -> Unit,
     onConfirmRecovery: (String, String, String) -> Unit,
@@ -289,9 +307,8 @@ private fun UserAuthSection(
 
     var localError by remember { mutableStateOf<String?>(null) }
 
-    val resolvedError = localError ?: when (authErrorKey) {
+    val resolvedError = localError ?: resolveModerationErrorMessage(authErrorKey, language) ?: when (authErrorKey) {
         "INVALID_CREDENTIALS" -> PortalText.tr(language, "Невірний Email/телефон або пароль.", "Falsche Zugangsdaten.", "Invalid email/phone or password.", "פרטי התחברות שגויים.", "Identifiants invalides.", "Неверный Email/телефон или пароль.")
-        "ACCOUNT_DISABLED" -> PortalText.tr(language, "Ваш акаунт тимчасово вимкнено адміністратором.", "Konto vom Admin deaktiviert.", "Account disabled by admin.", "החשבון הושבת על ידי מנהל.", "Compte désactivé par l'admin.", "Ваш аккаунт отключён администратором.")
         "EMPTY_NAME" -> PortalText.tr(language, "Вкажіть ваше ім'я або нікнейм.", "Bitte Namen eingeben.", "Enter your name.", "הזן שם.", "Entrez votre nom.", "Укажите ваше имя.")
         "CONTACT_REQUIRED" -> PortalText.tr(language, "Вкажіть хоча б Email або номер телефону.", "E-Mail oder Telefon erforderlich.", "Provide Email or Phone.", "יש להזין אימייל או טלפון.", "E-mail ou téléphone requis.", "Укажите Email или номер телефона.")
         "INVALID_EMAIL" -> PortalText.tr(language, "Некоректний формат Email.", "Ungültige E-Mail.", "Invalid Email format.", "אימייל לא תקין.", "E-mail invalide.", "Некорректный формат Email.")
@@ -336,18 +353,28 @@ private fun UserAuthSection(
                 Text(
                     text = PortalText.tr(
                         language,
-                        uk = "Реєструйтеся по Email або телефону, отримуйте щоденні монети, пропонуйте акції та вигравайте реальні подарунки з доставкою поштою!",
-                        de = "Per E-Mail oder Telefon registrieren, Punkte sammeln & Preise per Post gewinnen!",
-                        en = "Register by Email or Phone, collect daily coins, suggest deals & win postal giveaways!",
-                        he = "הירשמו באימייל או בטלפון, צברו נקודות וזכו במתנות במשלוח עד הבית!",
-                        fr = "Inscrivez-vous par e-mail ou téléphone et gagnez des cadeaux livrés par la poste !",
-                        ru = "Регистрируйтесь по Email или телефону, получайте ежедневные бонусы, добавляйте акции и выигрывайте подарки по почте!"
+                        uk = "Реєструйтеся по Email, телефону або через соцмережі й месенджери, отримуйте монети та вигравайте подарунки!",
+                        de = "Per E-Mail, Telefon oder Social/Messenger anmelden & Preise gewinnen!",
+                        en = "Register by Email, Phone, Socials or Messengers, collect coins & win postal giveaways!",
+                        he = "הירשמו באימייל, טלפון או רשתות חברתיות וזכו במתנות!",
+                        fr = "Inscrivez-vous par e-mail, téléphone ou réseaux sociaux !",
+                        ru = "Регистрируйтесь по Email, телефону или через соцсети и мессенджеры, получайте монеты и выигрывайте подарки!"
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
+
+        SocialAuthButtonsCard(
+            language = language,
+            isAdvertiserFlow = false,
+            onAuthenticated = onSocialAuth,
+            onMessage = { msg ->
+                localError = msg
+                onShowMessage(msg)
+            }
+        )
 
         TabRow(selectedTabIndex = modeTab) {
             Tab(
@@ -964,6 +991,7 @@ private fun UserCabinetContent(
     onDeleteSubmission: (Long) -> Unit,
     onJoinGiveaway: (Long) -> Unit,
     onOpenDeal: (DealEntity) -> Unit,
+    onSwitchToAdvertiserCabinet: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -1077,6 +1105,28 @@ private fun UserCabinetContent(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(PortalText.tr(language, "Запросити", "Einladen", "Invite", "הזמן", "Inviter", "Пригласить"))
                     }
+                }
+
+                OutlinedButton(
+                    onClick = onSwitchToAdvertiserCabinet,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("user_promote_switch_advertiser")
+                ) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "📣 Хочете прорекламувати свій продукт? → Кабінет рекламодателя",
+                            de = "📣 Eigenes Produkt bewerben? → Werbekonto öffnen",
+                            en = "📣 Want to promote your product? → Advertiser Cabinet",
+                            he = "📣 רוצה לפרסם מוצר משלך? ← עבור לאזור מפרסם",
+                            fr = "📣 Promouvoir votre produit ? → Espace Annonceur",
+                            ru = "📣 Хотите прорекламировать свой продукт? → Кабинет рекламодателя"
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

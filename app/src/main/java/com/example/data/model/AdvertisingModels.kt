@@ -104,8 +104,18 @@ data class AdvertiserEntity(
     val passwordSalt: String,
     val recoveryCodeHash: String = "",
     val recoveryExpiresAt: Long = 0L,
-    val createdAt: Long = System.currentTimeMillis()
-)
+    val createdAt: Long = System.currentTimeMillis(),
+    val phone: String = "",
+    val isActive: Boolean = true,
+    val authProvider: String = AuthProviderType.EMAIL_PHONE.code,
+    val providerUserId: String = "",
+    val messengerHandle: String = "",
+    val banUntilMillis: Long? = null,
+    val banReason: String = ""
+) {
+    fun accessStatus(nowMillis: Long = System.currentTimeMillis()): AccountAccessStatus =
+        AccountModerationHelper.resolveStatus(isActive, banUntilMillis, nowMillis)
+}
 
 @Entity(tableName = "ad_orders")
 data class AdOrderEntity(

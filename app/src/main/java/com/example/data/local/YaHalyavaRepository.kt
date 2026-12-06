@@ -1,5 +1,7 @@
 package com.example.data.local
 
+import com.example.data.model.AccountAccessStatus
+import com.example.data.model.AccountModerationHelper
 import com.example.data.model.AdDurationUnit
 import com.example.data.model.AdOrderEntity
 import com.example.data.model.AdOrderStatus
@@ -7,6 +9,7 @@ import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPricingPlanEntity
 import com.example.data.model.AdType
 import com.example.data.model.AdvertiserEntity
+import com.example.data.model.AuthProviderType
 import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealBadge
 import com.example.data.model.DealEntity
@@ -20,6 +23,7 @@ import com.example.data.model.SubmissionStatus
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import java.security.SecureRandom
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -62,6 +66,7 @@ class YaHalyavaRepository(
 
     val allPricingPlans: Flow<List<AdPricingPlanEntity>> = advertisingDao.getAllPricingPlans()
     val activePricingPlans: Flow<List<AdPricingPlanEntity>> = advertisingDao.getActivePricingPlans()
+    val allAdvertisers: Flow<List<AdvertiserEntity>> = advertisingDao.getAllAdvertisers()
     val allAdOrders: Flow<List<AdOrderEntity>> = advertisingDao.getAllOrders()
 
     val allSocialChannels: Flow<List<SocialChannelEntity>> = socialChannelDao.getAllChannels()
@@ -226,31 +231,113 @@ class YaHalyavaRepository(
 
     suspend fun deletePricingPlan(id: Long) = advertisingDao.deletePricingPlanById(id)
 
-    // Advertiser registration / login / password recovery
+    private suspend fun enforceUserAccess(user: UserAccountEntity): Result<UserAccountEntity> {
+        val now = System.currentTimeMillis()
+        return when (user.accessStatus(now)) {
+            AccountAccessStatus.PERMANENTLY_BLOCKED ->
+                Result.failure(IllegalStateException(AccountModerationHelper.encodePermanentBlockError(user.banReason)))
+            AccountAccessStatus.TEMP_BANNED ->
+                Result.failure(
+                    IllegalStateException(
+                        AccountModerationHelper.encodeTempBanError(user.banUntilMillis ?: now, user.banReason)
+                    )
+                )
+            AccountAccessStatus.ACTIVE -> {
+                if (AccountModerationHelper.isTemporaryBanExpired(user.isActive, user.banUntilMillis, now)) {
+                    val cleared = user.copy(banUntilMillis = null, banReason = "")
+                    userCommunityDao.updateUser(cleared)
+                    Result.success(cleared)
+                } else {
+                    Result.success(user)
+                }
+            }
+        }
+    }
+
+    private suspend fun enforceAdvertiserAccess(advertiser: AdvertiserEntity): Result<AdvertiserEntity> {
+        val now = System.currentTimeMillis()
+        return when (advertiser.accessStatus(now)) {
+            AccountAccessStatus.PERMANENTLY_BLOCKED ->
+                Result.failure(IllegalStateException(AccountModerationHelper.encodePermanentBlockError(advertiser.banReason)))
+            AccountAccessStatus.TEMP_BANNED ->
+                Result.failure(
+                    IllegalStateException(
+                        AccountModerationHelper.encodeTempBanError(advertiser.banUntilMillis ?: now, advertiser.banReason)
+                    )
+                )
+            AccountAccessStatus.ACTIVE -> {
+                if (AccountModerationHelper.isTemporaryBanExpired(advertiser.isActive, advertiser.banUntilMillis, now)) {
+                    val cleared = advertiser.copy(banUntilMillis = null, banReason = "")
+                    advertisingDao.updateAdvertiser(cleared)
+                    Result.success(cleared)
+                } else {
+                    Result.success(advertiser)
+                }
+            }
+        }
+    }
+
+    private suspend fun findAdvertiserByEmailOrPhone(contactInput: String): AdvertiserEntity? {
+        val trimmed = contactInput.trim()
+        if (trimmed.isBlank()) return null
+        return if (trimmed.contains("@")) {
+            advertisingDao.findAdvertiserByEmail(trimmed.lowercase())
+        } else {
+            val normalizedPhone = normalizePhone(trimmed)
+            if (normalizedPhone.isBlank()) return null
+            advertisingDao.findAdvertiserByPhone(normalizedPhone)
+                ?: advertisingDao.findAdvertiserByPhone(normalizedPhone.removePrefix("+"))
+                ?: advertisingDao.findAdvertiserByPhone("+$normalizedPhone")
+        }
+    }
+
+    // Advertiser registration / login / password recovery / social auth
     suspend fun registerAdvertiser(
         companyName: String,
         emailInput: String,
-        password: String
+        password: String,
+        phoneInput: String = "",
+        messengerHandle: String = ""
     ): Result<AdvertiserEntity> {
         val cleanName = companyName.trim()
         val cleanEmail = emailInput.trim().lowercase()
+        val rawPhone = phoneInput.trim()
+        val normalizedPhone = if (rawPhone.isNotEmpty()) normalizePhone(rawPhone) else ""
         if (cleanName.isBlank()) {
             return Result.failure(IllegalArgumentException("EMPTY_COMPANY"))
         }
-        if (!EMAIL_REGEX.matches(cleanEmail)) {
+        if (cleanEmail.isBlank() && rawPhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("CONTACT_REQUIRED"))
+        }
+        if (cleanEmail.isNotBlank() && !EMAIL_REGEX.matches(cleanEmail)) {
             return Result.failure(IllegalArgumentException("INVALID_EMAIL"))
+        }
+        if (rawPhone.isNotBlank() && normalizedPhone.isBlank()) {
+            return Result.failure(IllegalArgumentException("INVALID_PHONE"))
         }
         if (password.length < 6) {
             return Result.failure(IllegalArgumentException("PASSWORD_TOO_SHORT"))
         }
-        if (advertisingDao.findAdvertiserByEmail(cleanEmail) != null) {
+        if (cleanEmail.isNotBlank() && advertisingDao.findAdvertiserByEmail(cleanEmail) != null) {
             return Result.failure(IllegalStateException("EMAIL_EXISTS"))
+        }
+        if (normalizedPhone.isNotBlank() && (
+                advertisingDao.findAdvertiserByPhone(normalizedPhone) != null ||
+                    advertisingDao.findAdvertiserByPhone(normalizedPhone.removePrefix("+")) != null ||
+                    advertisingDao.findAdvertiserByPhone("+$normalizedPhone") != null
+                )
+        ) {
+            return Result.failure(IllegalStateException("PHONE_EXISTS"))
         }
         val salt = PasswordHasher.generateSaltHex()
         val hash = PasswordHasher.hashPassword(password, salt)
         val newEntity = AdvertiserEntity(
             companyName = cleanName,
             email = cleanEmail,
+            phone = normalizedPhone,
+            messengerHandle = messengerHandle.trim(),
+            authProvider = AuthProviderType.EMAIL_PHONE.code,
+            isActive = true,
             passwordHash = hash,
             passwordSalt = salt
         )
@@ -258,22 +345,88 @@ class YaHalyavaRepository(
         return Result.success(newEntity.copy(id = id))
     }
 
-    suspend fun loginAdvertiser(emailInput: String, password: String): Result<AdvertiserEntity> {
-        val cleanEmail = emailInput.trim().lowercase()
-        val existing = advertisingDao.findAdvertiserByEmail(cleanEmail)
+    suspend fun loginAdvertiser(contactInput: String, password: String): Result<AdvertiserEntity> {
+        val existing = findAdvertiserByEmailOrPhone(contactInput)
             ?: return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
-        val valid = PasswordHasher.verifyPassword(password, existing.passwordSalt, existing.passwordHash)
+        val accessCheck = enforceAdvertiserAccess(existing)
+        if (accessCheck.isFailure) return accessCheck
+        val activeAdv = accessCheck.getOrThrow()
+        val valid = PasswordHasher.verifyPassword(password, activeAdv.passwordSalt, activeAdv.passwordHash)
         return if (valid) {
-            Result.success(existing)
+            Result.success(activeAdv)
         } else {
             Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
         }
     }
 
-    suspend fun initiateAdvertiserRecovery(emailInput: String): Result<String> {
+    suspend fun loginOrRegisterAdvertiserWithProvider(
+        provider: AuthProviderType,
+        providerUserId: String,
+        displayName: String,
+        emailInput: String,
+        phoneInput: String,
+        messengerHandle: String
+    ): Result<Pair<AdvertiserEntity, Boolean>> {
+        val cleanProviderId = providerUserId.trim()
         val cleanEmail = emailInput.trim().lowercase()
-        val existing = advertisingDao.findAdvertiserByEmail(cleanEmail)
+        val normalizedPhone = if (phoneInput.isNotBlank()) normalizePhone(phoneInput) else ""
+        val cleanHandle = messengerHandle.trim()
+
+        val existing = (if (cleanProviderId.isNotBlank()) advertisingDao.findAdvertiserByProviderId(cleanProviderId) else null)
+            ?: (if (cleanEmail.isNotBlank()) advertisingDao.findAdvertiserByEmail(cleanEmail) else null)
+            ?: (if (normalizedPhone.isNotBlank()) {
+                advertisingDao.findAdvertiserByPhone(normalizedPhone)
+                    ?: advertisingDao.findAdvertiserByPhone(normalizedPhone.removePrefix("+"))
+                    ?: advertisingDao.findAdvertiserByPhone("+$normalizedPhone")
+            } else null)
+
+        if (existing != null) {
+            val accessCheck = enforceAdvertiserAccess(existing)
+            if (accessCheck.isFailure) {
+                return Result.failure(accessCheck.exceptionOrNull()!!)
+            }
+            val checked = accessCheck.getOrThrow()
+            val updated = checked.copy(
+                companyName = checked.companyName.ifBlank { displayName.trim().ifBlank { "Advertiser" } },
+                email = checked.email.ifBlank { cleanEmail },
+                phone = checked.phone.ifBlank { normalizedPhone },
+                authProvider = if (checked.authProvider == AuthProviderType.EMAIL_PHONE.code) provider.code else checked.authProvider,
+                providerUserId = checked.providerUserId.ifBlank { cleanProviderId },
+                messengerHandle = checked.messengerHandle.ifBlank { cleanHandle }
+            )
+            if (updated != checked) {
+                advertisingDao.updateAdvertiser(updated)
+            }
+            return Result.success(updated to false)
+        }
+
+        val salt = PasswordHasher.generateSaltHex()
+        val hash = PasswordHasher.hashPassword(UUID.randomUUID().toString(), salt)
+        val fallbackName = displayName.trim().ifBlank {
+            cleanHandle.ifBlank { cleanEmail.substringBefore("@").ifBlank { normalizedPhone.ifBlank { provider.displayLabel } } }
+        }
+        val newEntity = AdvertiserEntity(
+            companyName = fallbackName,
+            email = cleanEmail,
+            phone = normalizedPhone,
+            isActive = true,
+            authProvider = provider.code,
+            providerUserId = cleanProviderId,
+            messengerHandle = cleanHandle,
+            passwordHash = hash,
+            passwordSalt = salt
+        )
+        val id = advertisingDao.insertAdvertiser(newEntity)
+        return Result.success(newEntity.copy(id = id) to true)
+    }
+
+    suspend fun initiateAdvertiserRecovery(contactInput: String): Result<String> {
+        val existing = findAdvertiserByEmailOrPhone(contactInput)
             ?: return Result.failure(IllegalArgumentException("EMAIL_NOT_FOUND"))
+        val accessCheck = enforceAdvertiserAccess(existing)
+        if (accessCheck.isFailure) {
+            return Result.failure(accessCheck.exceptionOrNull()!!)
+        }
         val code = PasswordHasher.generateSixDigitCode()
         val codeHash = PasswordHasher.sha256Hex(code)
         val expiresAt = System.currentTimeMillis() + RECOVERY_TTL_MS
@@ -287,16 +440,17 @@ class YaHalyavaRepository(
     }
 
     suspend fun completeAdvertiserRecovery(
-        emailInput: String,
+        contactInput: String,
         codeInput: String,
         newPassword: String
     ): Result<AdvertiserEntity> {
         if (newPassword.length < 6) {
             return Result.failure(IllegalArgumentException("PASSWORD_TOO_SHORT"))
         }
-        val cleanEmail = emailInput.trim().lowercase()
-        val existing = advertisingDao.findAdvertiserByEmail(cleanEmail)
+        val existing = findAdvertiserByEmailOrPhone(contactInput)
             ?: return Result.failure(IllegalArgumentException("EMAIL_NOT_FOUND"))
+        val accessCheck = enforceAdvertiserAccess(existing)
+        if (accessCheck.isFailure) return accessCheck
         if (existing.recoveryCodeHash.isBlank() || System.currentTimeMillis() > existing.recoveryExpiresAt) {
             return Result.failure(IllegalStateException("CODE_EXPIRED"))
         }
@@ -314,6 +468,124 @@ class YaHalyavaRepository(
         )
         advertisingDao.updateAdvertiser(updated)
         return Result.success(updated)
+    }
+
+    suspend fun adminUpdateAdvertiser(advertiser: AdvertiserEntity) {
+        advertisingDao.updateAdvertiser(advertiser)
+    }
+
+    suspend fun adminDeleteAdvertiser(advertiserId: Long) {
+        advertisingDao.deleteOrdersForAdvertiser(advertiserId)
+        advertisingDao.deleteAdvertiserById(advertiserId)
+    }
+
+    suspend fun adminModerateUser(
+        userId: Long,
+        allowLogin: Boolean,
+        banUntilMillis: Long?,
+        banReason: String
+    ): UserAccountEntity? {
+        val current = userCommunityDao.getUserById(userId) ?: return null
+        val updated = current.copy(
+            isActive = allowLogin,
+            banUntilMillis = if (allowLogin) banUntilMillis else null,
+            banReason = if (allowLogin && banUntilMillis == null) "" else banReason.trim()
+        )
+        userCommunityDao.updateUser(updated)
+        return updated
+    }
+
+    suspend fun adminModerateAdvertiser(
+        advertiserId: Long,
+        allowLogin: Boolean,
+        banUntilMillis: Long?,
+        banReason: String
+    ): AdvertiserEntity? {
+        val current = advertisingDao.getAdvertiserById(advertiserId) ?: return null
+        val updated = current.copy(
+            isActive = allowLogin,
+            banUntilMillis = if (allowLogin) banUntilMillis else null,
+            banReason = if (allowLogin && banUntilMillis == null) "" else banReason.trim()
+        )
+        advertisingDao.updateAdvertiser(updated)
+        return updated
+    }
+
+    suspend fun switchOrCreateAdvertiserFromUser(userId: Long): Result<AdvertiserEntity> {
+        val user = userCommunityDao.getUserById(userId)
+            ?: return Result.failure(IllegalStateException("USER_NOT_FOUND"))
+        val userAccess = enforceUserAccess(user)
+        if (userAccess.isFailure) {
+            return Result.failure(userAccess.exceptionOrNull()!!)
+        }
+        val activeUser = userAccess.getOrThrow()
+
+        val existing = (if (activeUser.providerUserId.isNotBlank()) advertisingDao.findAdvertiserByProviderId(activeUser.providerUserId) else null)
+            ?: (if (activeUser.email.isNotBlank()) advertisingDao.findAdvertiserByEmail(activeUser.email) else null)
+            ?: (if (activeUser.phone.isNotBlank()) {
+                advertisingDao.findAdvertiserByPhone(activeUser.phone)
+                    ?: advertisingDao.findAdvertiserByPhone(activeUser.phone.removePrefix("+"))
+                    ?: advertisingDao.findAdvertiserByPhone("+${activeUser.phone.removePrefix("+")}")
+            } else null)
+
+        if (existing != null) {
+            return enforceAdvertiserAccess(existing)
+        }
+
+        val created = AdvertiserEntity(
+            companyName = activeUser.fullName.ifBlank { "My Brand" },
+            email = activeUser.email,
+            phone = activeUser.phone,
+            isActive = true,
+            authProvider = activeUser.authProvider,
+            providerUserId = activeUser.providerUserId,
+            messengerHandle = activeUser.messengerHandle,
+            passwordHash = activeUser.passwordHash,
+            passwordSalt = activeUser.passwordSalt
+        )
+        val newId = advertisingDao.insertAdvertiser(created)
+        return Result.success(created.copy(id = newId))
+    }
+
+    suspend fun switchOrCreateUserFromAdvertiser(advertiserId: Long): Result<UserAccountEntity> {
+        val advertiser = advertisingDao.getAdvertiserById(advertiserId)
+            ?: return Result.failure(IllegalStateException("ADVERTISER_NOT_FOUND"))
+        val advAccess = enforceAdvertiserAccess(advertiser)
+        if (advAccess.isFailure) {
+            return Result.failure(advAccess.exceptionOrNull()!!)
+        }
+        val activeAdv = advAccess.getOrThrow()
+
+        val existing = (if (activeAdv.providerUserId.isNotBlank()) userCommunityDao.findUserByProviderId(activeAdv.providerUserId) else null)
+            ?: (if (activeAdv.email.isNotBlank()) userCommunityDao.findUserByEmail(activeAdv.email) else null)
+            ?: (if (activeAdv.phone.isNotBlank()) {
+                userCommunityDao.findUserByPhone(activeAdv.phone)
+                    ?: userCommunityDao.findUserByPhone(activeAdv.phone.removePrefix("+"))
+                    ?: userCommunityDao.findUserByPhone("+${activeAdv.phone.removePrefix("+")}")
+            } else null)
+
+        if (existing != null) {
+            return enforceUserAccess(existing)
+        }
+
+        val generatedInvite = "YH-${(1000 + SecureRandom().nextInt(9000))}"
+        val created = UserAccountEntity(
+            fullName = activeAdv.companyName.ifBlank { "Member" },
+            email = activeAdv.email,
+            phone = activeAdv.phone,
+            isActive = true,
+            bonusPoints = 25,
+            checkInStreak = 1,
+            lastCheckInDayEpoch = System.currentTimeMillis() / MILLIS_PER_DAY,
+            inviteCode = generatedInvite,
+            passwordHash = activeAdv.passwordHash,
+            passwordSalt = activeAdv.passwordSalt,
+            authProvider = activeAdv.authProvider,
+            providerUserId = activeAdv.providerUserId,
+            messengerHandle = activeAdv.messengerHandle
+        )
+        val newId = userCommunityDao.insertUser(created)
+        return Result.success(created.copy(id = newId))
     }
 
     // Ad orders
@@ -491,15 +763,81 @@ class YaHalyavaRepository(
         return Result.success(user.copy(id = newId))
     }
 
+    suspend fun loginOrRegisterUserWithProvider(
+        provider: AuthProviderType,
+        providerUserId: String,
+        displayName: String,
+        emailInput: String,
+        phoneInput: String,
+        messengerHandle: String
+    ): Result<Pair<UserAccountEntity, Boolean>> {
+        val cleanProviderId = providerUserId.trim()
+        val cleanEmail = emailInput.trim().lowercase()
+        val normalizedPhone = if (phoneInput.isNotBlank()) normalizePhone(phoneInput) else ""
+        val cleanHandle = messengerHandle.trim()
+
+        val existing = (if (cleanProviderId.isNotBlank()) userCommunityDao.findUserByProviderId(cleanProviderId) else null)
+            ?: (if (cleanEmail.isNotBlank()) userCommunityDao.findUserByEmail(cleanEmail) else null)
+            ?: (if (normalizedPhone.isNotBlank()) {
+                userCommunityDao.findUserByPhone(normalizedPhone)
+                    ?: userCommunityDao.findUserByPhone(normalizedPhone.removePrefix("+"))
+                    ?: userCommunityDao.findUserByPhone("+$normalizedPhone")
+            } else null)
+
+        if (existing != null) {
+            val accessCheck = enforceUserAccess(existing)
+            if (accessCheck.isFailure) {
+                return Result.failure(accessCheck.exceptionOrNull()!!)
+            }
+            val checked = accessCheck.getOrThrow()
+            val updated = checked.copy(
+                fullName = checked.fullName.ifBlank { displayName.trim().ifBlank { "User" } },
+                email = checked.email.ifBlank { cleanEmail },
+                phone = checked.phone.ifBlank { normalizedPhone },
+                authProvider = if (checked.authProvider == AuthProviderType.EMAIL_PHONE.code) provider.code else checked.authProvider,
+                providerUserId = checked.providerUserId.ifBlank { cleanProviderId },
+                messengerHandle = checked.messengerHandle.ifBlank { cleanHandle }
+            )
+            if (updated != checked) {
+                userCommunityDao.updateUser(updated)
+            }
+            return Result.success(updated to false)
+        }
+
+        val salt = PasswordHasher.generateSaltHex()
+        val hash = PasswordHasher.hashPassword(UUID.randomUUID().toString(), salt)
+        val generatedInvite = "YH-${(1000 + SecureRandom().nextInt(9000))}"
+        val fallbackName = displayName.trim().ifBlank {
+            cleanHandle.ifBlank { cleanEmail.substringBefore("@").ifBlank { normalizedPhone.ifBlank { provider.displayLabel } } }
+        }
+        val user = UserAccountEntity(
+            fullName = fallbackName,
+            email = cleanEmail,
+            phone = normalizedPhone,
+            isActive = true,
+            bonusPoints = 25,
+            checkInStreak = 1,
+            lastCheckInDayEpoch = System.currentTimeMillis() / MILLIS_PER_DAY,
+            inviteCode = generatedInvite,
+            passwordHash = hash,
+            passwordSalt = salt,
+            authProvider = provider.code,
+            providerUserId = cleanProviderId,
+            messengerHandle = cleanHandle
+        )
+        val newId = userCommunityDao.insertUser(user)
+        return Result.success(user.copy(id = newId) to true)
+    }
+
     suspend fun loginUser(contactInput: String, password: String): Result<UserAccountEntity> {
         val existing = findUserByEmailOrPhone(contactInput)
             ?: return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
-        if (!existing.isActive) {
-            return Result.failure(IllegalStateException("ACCOUNT_DISABLED"))
-        }
-        val valid = PasswordHasher.verifyPassword(password, existing.passwordSalt, existing.passwordHash)
+        val accessCheck = enforceUserAccess(existing)
+        if (accessCheck.isFailure) return accessCheck
+        val activeUser = accessCheck.getOrThrow()
+        val valid = PasswordHasher.verifyPassword(password, activeUser.passwordSalt, activeUser.passwordHash)
         return if (valid) {
-            Result.success(existing)
+            Result.success(activeUser)
         } else {
             Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
         }
@@ -508,8 +846,9 @@ class YaHalyavaRepository(
     suspend fun initiateUserRecovery(contactInput: String): Result<Pair<String, String>> {
         val existing = findUserByEmailOrPhone(contactInput)
             ?: return Result.failure(IllegalArgumentException("CONTACT_NOT_FOUND"))
-        if (!existing.isActive) {
-            return Result.failure(IllegalStateException("ACCOUNT_DISABLED"))
+        val accessCheck = enforceUserAccess(existing)
+        if (accessCheck.isFailure) {
+            return Result.failure(accessCheck.exceptionOrNull()!!)
         }
         val code = PasswordHasher.generateSixDigitCode()
         val codeHash = PasswordHasher.sha256Hex(code)
@@ -534,9 +873,8 @@ class YaHalyavaRepository(
         }
         val existing = findUserByEmailOrPhone(contactInput)
             ?: return Result.failure(IllegalArgumentException("CONTACT_NOT_FOUND"))
-        if (!existing.isActive) {
-            return Result.failure(IllegalStateException("ACCOUNT_DISABLED"))
-        }
+        val accessCheck = enforceUserAccess(existing)
+        if (accessCheck.isFailure) return accessCheck
         if (existing.recoveryCodeHash.isBlank() || System.currentTimeMillis() > existing.recoveryExpiresAt) {
             return Result.failure(IllegalStateException("CODE_EXPIRED"))
         }

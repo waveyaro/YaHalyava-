@@ -30,6 +30,9 @@ interface UserCommunityDao {
     @Query("SELECT * FROM user_accounts WHERE phone != '' AND phone = :normalizedPhone LIMIT 1")
     suspend fun findUserByPhone(normalizedPhone: String): UserAccountEntity?
 
+    @Query("SELECT * FROM user_accounts WHERE providerUserId != '' AND providerUserId = :providerUserId LIMIT 1")
+    suspend fun findUserByProviderId(providerUserId: String): UserAccountEntity?
+
     @Query("SELECT * FROM user_accounts WHERE inviteCode != '' AND UPPER(inviteCode) = UPPER(:code) LIMIT 1")
     suspend fun findUserByInviteCode(code: String): UserAccountEntity?
 

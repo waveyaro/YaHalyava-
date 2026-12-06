@@ -25,12 +25,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.model.AccountAccessStatus
+import com.example.data.model.AdvertiserEntity
 import com.example.data.model.DealCategory
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
@@ -78,12 +82,17 @@ import com.example.ui.theme.EmeraldSecondary
 fun AdminCommunityManagementTab(
     language: PortalLanguage,
     users: List<UserAccountEntity>,
+    advertisers: List<AdvertiserEntity> = emptyList(),
     submissions: List<UserSubmissionEntity>,
     giveaways: List<GiveawayEntity>,
     giveawayEntries: List<GiveawayEntryEntity>,
     onSaveUser: (UserAccountEntity) -> Unit,
     onToggleUserActive: (UserAccountEntity, Boolean) -> Unit,
+    onModerateUser: (Long, Boolean, Long?, String) -> Unit = { _, _, _, _ -> },
     onDeleteUser: (UserAccountEntity) -> Unit,
+    onSaveAdvertiser: (AdvertiserEntity) -> Unit = {},
+    onModerateAdvertiser: (Long, Boolean, Long?, String) -> Unit = { _, _, _, _ -> },
+    onDeleteAdvertiser: (AdvertiserEntity) -> Unit = {},
     onApproveSubmission: (UserSubmissionEntity) -> Unit,
     onRejectSubmission: (UserSubmissionEntity) -> Unit,
     onToggleSubmissionEnabled: (UserSubmissionEntity, Boolean) -> Unit,
@@ -94,10 +103,14 @@ fun AdminCommunityManagementTab(
     onShowMessage: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    var section by remember { mutableIntStateOf(0) } // 0 = Users, 1 = Submissions, 2 = Giveaways
+    var section by remember { mutableIntStateOf(0) } // 0 = Users, 1 = Advertisers, 2 = Submissions, 3 = Giveaways
     var userSearch by remember { mutableStateOf("") }
+    var advertiserSearch by remember { mutableStateOf("") }
 
     var editingUser by remember { mutableStateOf<UserAccountEntity?>(null) }
+    var moderatingUser by remember { mutableStateOf<UserAccountEntity?>(null) }
+    var editingAdvertiser by remember { mutableStateOf<AdvertiserEntity?>(null) }
+    var moderatingAdvertiser by remember { mutableStateOf<AdvertiserEntity?>(null) }
     var editingSubmission by remember { mutableStateOf<UserSubmissionEntity?>(null) }
     var editingGiveaway by remember { mutableStateOf<GiveawayEntity?>(null) }
     var showGiveawayDialog by remember { mutableStateOf(false) }
@@ -109,8 +122,20 @@ fun AdminCommunityManagementTab(
             it.fullName.contains(q, ignoreCase = true) ||
                 it.email.contains(q, ignoreCase = true) ||
                 it.phone.contains(q, ignoreCase = true) ||
+                it.messengerHandle.contains(q, ignoreCase = true) ||
+                it.authProvider.contains(q, ignoreCase = true) ||
                 it.postalAddress.contains(q, ignoreCase = true) ||
                 it.birthdayDayMonth.contains(q, ignoreCase = true)
+        }
+    }
+    val filteredAdvertisers = remember(advertisers, advertiserSearch) {
+        val q = advertiserSearch.trim()
+        if (q.isBlank()) advertisers else advertisers.filter {
+            it.companyName.contains(q, ignoreCase = true) ||
+                it.email.contains(q, ignoreCase = true) ||
+                it.phone.contains(q, ignoreCase = true) ||
+                it.messengerHandle.contains(q, ignoreCase = true) ||
+                it.authProvider.contains(q, ignoreCase = true)
         }
     }
 
@@ -133,12 +158,18 @@ fun AdminCommunityManagementTab(
                 FilterChip(
                     selected = section == 1,
                     onClick = { section = 1 },
-                    label = { Text("${PortalText.tr(language, "Заявки", "Beiträge", "Submissions", "הצעות", "Propositions", "Заявки")} ($pendingSubsCount)") },
-                    modifier = Modifier.testTag("admin_comm_tab_submissions")
+                    label = { Text("${PortalText.tr(language, "Рекламодавці", "Werbekunden", "Advertisers", "מפרסמים", "Annonceurs", "Рекламодатели")} (${advertisers.size})") },
+                    modifier = Modifier.testTag("admin_comm_tab_advertisers")
                 )
                 FilterChip(
                     selected = section == 2,
                     onClick = { section = 2 },
+                    label = { Text("${PortalText.tr(language, "Заявки", "Beiträge", "Submissions", "הצעות", "Propositions", "Заявки")} ($pendingSubsCount)") },
+                    modifier = Modifier.testTag("admin_comm_tab_submissions")
+                )
+                FilterChip(
+                    selected = section == 3,
+                    onClick = { section = 3 },
                     label = { Text("${PortalText.tr(language, "Розіграші поштою", "Gewinnspiele", "Giveaways", "הגרלות", "Concours", "Розыгрыши")} (${giveaways.size})") },
                     modifier = Modifier.testTag("admin_comm_tab_giveaways")
                 )
@@ -151,7 +182,7 @@ fun AdminCommunityManagementTab(
                     OutlinedTextField(
                         value = userSearch,
                         onValueChange = { userSearch = it },
-                        label = { Text(PortalText.tr(language, "Пошук користувача (ім'я, тел., адреса, дата)", "Nutzer suchen", "Search users (name, phone, address)", "חיפוש משתמש", "Rechercher", "Поиск пользователя (имя, тел., адрес)")) },
+                        label = { Text(PortalText.tr(language, "Пошук користувача (ім'я, тел., соцмережа)", "Nutzer suchen", "Search users (name, phone, social)", "חיפוש משתמש", "Rechercher", "Поиск (имя, тел., соцсеть)")) },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -285,7 +316,40 @@ fun AdminCommunityManagementTab(
                                     )
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AccountModerationBadgesRow(
+                                    authProviderCode = user.authProvider,
+                                    messengerHandle = user.messengerHandle,
+                                    isActive = user.isActive,
+                                    banUntilMillis = user.banUntilMillis,
+                                    banReason = user.banReason,
+                                    language = language
+                                )
+
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (user.accessStatus() != AccountAccessStatus.ACTIVE) {
+                                        Button(
+                                            onClick = { onModerateUser(user.id, true, null, "") },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                                            modifier = Modifier.testTag("admin_allow_user_${user.id}")
+                                        ) {
+                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(PortalText.tr(language, "Дозволити вхід", "Freigeben", "Allow Login", "אפשר כניסה", "Autoriser", "Разрешить вход"), color = Color.White)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { moderatingUser = user },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.testTag("admin_ban_user_${user.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.size(16.dp), tint = CoralPrimary)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(PortalText.tr(language, "Бан / Доступ", "Sperre / Zeit", "Ban / Access", "באן / גישה", "Ban / Accès", "Бан / Доступ"))
+                                    }
                                     OutlinedButton(
                                         onClick = { editingUser = user },
                                         shape = RoundedCornerShape(10.dp),
@@ -315,6 +379,59 @@ fun AdminCommunityManagementTab(
             }
 
             1 -> {
+                item(key = "advertisers_search") {
+                    OutlinedTextField(
+                        value = advertiserSearch,
+                        onValueChange = { advertiserSearch = it },
+                        label = { Text(PortalText.tr(language, "Пошук рекламодавця (компанія, email, соцмережа)", "Werbekunde suchen", "Search advertisers (brand, email, social)", "חיפוש מפרסם", "Rechercher annonceur", "Поиск рекламодателя (бренд, email, соцсеть)")) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_advertiser_search_input")
+                    )
+                }
+
+                if (filteredAdvertisers.isEmpty()) {
+                    item(key = "no_advertisers") {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Зареєстрованих рекламодавців поки немає.",
+                                    de = "Noch keine Werbekunden registriert.",
+                                    en = "No registered advertisers yet.",
+                                    he = "אין מפרסמים רשומים עדיין.",
+                                    fr = "Aucun annonceur inscrit.",
+                                    ru = "Зарегистрированных рекламодателей пока нет."
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(filteredAdvertisers, key = { "adm_adv_${it.id}" }) { adv ->
+                        AdminAdvertiserCard(
+                            advertiser = adv,
+                            language = language,
+                            onAllowLogin = { onModerateAdvertiser(adv.id, true, null, "") },
+                            onOpenBanDialog = { moderatingAdvertiser = adv },
+                            onEdit = { editingAdvertiser = adv },
+                            onDelete = { onDeleteAdvertiser(adv) }
+                        )
+                    }
+                }
+            }
+
+            2 -> {
                 if (submissions.isEmpty()) {
                     item(key = "no_submissions") {
                         Surface(
@@ -455,7 +572,7 @@ fun AdminCommunityManagementTab(
                 }
             }
 
-            2 -> {
+            3 -> {
                 item(key = "add_giveaway_btn") {
                     Button(
                         onClick = {
@@ -590,6 +707,48 @@ fun AdminCommunityManagementTab(
         )
     }
 
+    moderatingUser?.let { targetUser ->
+        AdminAccountModerationDialog(
+            accountName = targetUser.fullName,
+            isCurrentlyActive = targetUser.isActive,
+            currentBanUntilMillis = targetUser.banUntilMillis,
+            currentBanReason = targetUser.banReason,
+            language = language,
+            onDismiss = { moderatingUser = null },
+            onApply = { allowLogin, banUntil, reason ->
+                onModerateUser(targetUser.id, allowLogin, banUntil, reason)
+                moderatingUser = null
+            }
+        )
+    }
+
+    editingAdvertiser?.let { targetAdv ->
+        AdminAdvertiserEditorDialog(
+            initial = targetAdv,
+            language = language,
+            onDismiss = { editingAdvertiser = null },
+            onSave = { updated ->
+                onSaveAdvertiser(updated)
+                editingAdvertiser = null
+            }
+        )
+    }
+
+    moderatingAdvertiser?.let { targetAdv ->
+        AdminAccountModerationDialog(
+            accountName = targetAdv.companyName,
+            isCurrentlyActive = targetAdv.isActive,
+            currentBanUntilMillis = targetAdv.banUntilMillis,
+            currentBanReason = targetAdv.banReason,
+            language = language,
+            onDismiss = { moderatingAdvertiser = null },
+            onApply = { allowLogin, banUntil, reason ->
+                onModerateAdvertiser(targetAdv.id, allowLogin, banUntil, reason)
+                moderatingAdvertiser = null
+            }
+        )
+    }
+
     editingSubmission?.let { targetSub ->
         AdminSubmissionEditorDialog(
             initial = targetSub,
@@ -625,11 +784,13 @@ private fun AdminUserEditorDialog(
     var fullName by remember { mutableStateOf(initialUser.fullName) }
     var email by remember { mutableStateOf(initialUser.email) }
     var phone by remember { mutableStateOf(initialUser.phone) }
+    var messengerHandle by remember { mutableStateOf(initialUser.messengerHandle) }
     var birthdayDayMonth by remember { mutableStateOf(initialUser.birthdayDayMonth) }
     var birthYear by remember { mutableStateOf(initialUser.birthYear) }
     var postalAddress by remember { mutableStateOf(initialUser.postalAddress) }
     var giftPreferences by remember { mutableStateOf(initialUser.giftPreferences) }
     var bonusPoints by remember { mutableStateOf(initialUser.bonusPoints.toString()) }
+    var banReason by remember { mutableStateOf(initialUser.banReason) }
     var isActive by remember { mutableStateOf(initialUser.isActive) }
 
     Dialog(
@@ -680,6 +841,14 @@ private fun AdminUserEditorDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                OutlinedTextField(
+                    value = messengerHandle,
+                    onValueChange = { messengerHandle = it },
+                    label = { Text(PortalText.tr(language, "Месенджер / @нік", "Messenger / @Handle", "Messenger / @handle", "כינוי מסנג'ר", "Messagerie", "Мессенджер / @ник")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = birthdayDayMonth,
@@ -724,12 +893,20 @@ private fun AdminUserEditorDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = banReason,
+                    onValueChange = { banReason = it },
+                    label = { Text(PortalText.tr(language, "Примітка / Причина бану", "Sperrgrund / Notiz", "Moderation note / Ban reason", "הערה / סיבת חסימה", "Note / Motif", "Заметка / Причина блокировки")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(PortalText.tr(language, "Акаунт активний", "Konto aktiv", "Account Active", "חשבון פעיל", "Compte actif", "Аккаунт активен"))
+                    Text(PortalText.tr(language, "Вхід дозволено (активний)", "Konto aktiv (Login erlaubt)", "Account Active (Login Allowed)", "חשבון פעיל", "Compte actif", "Вход разрешён (активен)"))
                     Switch(checked = isActive, onCheckedChange = { isActive = it })
                 }
 
@@ -745,12 +922,15 @@ private fun AdminUserEditorDialog(
                                     fullName = fullName.trim().ifBlank { initialUser.fullName },
                                     email = email.trim().lowercase(),
                                     phone = phone.trim(),
+                                    messengerHandle = messengerHandle.trim(),
                                     birthdayDayMonth = birthdayDayMonth.trim(),
                                     birthYear = birthYear.trim(),
                                     postalAddress = postalAddress.trim(),
                                     giftPreferences = giftPreferences.trim(),
                                     bonusPoints = bonusPoints.toIntOrNull() ?: initialUser.bonusPoints,
-                                    isActive = isActive
+                                    isActive = isActive,
+                                    banUntilMillis = if (isActive) initialUser.banUntilMillis else null,
+                                    banReason = banReason.trim()
                                 )
                             )
                         },

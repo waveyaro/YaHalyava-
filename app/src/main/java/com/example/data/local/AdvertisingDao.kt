@@ -35,8 +35,17 @@ interface AdvertisingDao {
     suspend fun deletePricingPlanById(id: Long)
 
     // Advertisers
-    @Query("SELECT * FROM advertisers WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    @Query("SELECT * FROM advertisers ORDER BY createdAt DESC")
+    fun getAllAdvertisers(): Flow<List<AdvertiserEntity>>
+
+    @Query("SELECT * FROM advertisers WHERE email != '' AND LOWER(email) = LOWER(:email) LIMIT 1")
     suspend fun findAdvertiserByEmail(email: String): AdvertiserEntity?
+
+    @Query("SELECT * FROM advertisers WHERE phone != '' AND phone = :normalizedPhone LIMIT 1")
+    suspend fun findAdvertiserByPhone(normalizedPhone: String): AdvertiserEntity?
+
+    @Query("SELECT * FROM advertisers WHERE providerUserId != '' AND providerUserId = :providerUserId LIMIT 1")
+    suspend fun findAdvertiserByProviderId(providerUserId: String): AdvertiserEntity?
 
     @Query("SELECT * FROM advertisers WHERE id = :id LIMIT 1")
     fun observeAdvertiserById(id: Long): Flow<AdvertiserEntity?>
@@ -49,6 +58,12 @@ interface AdvertisingDao {
 
     @Update
     suspend fun updateAdvertiser(advertiser: AdvertiserEntity)
+
+    @Query("DELETE FROM advertisers WHERE id = :id")
+    suspend fun deleteAdvertiserById(id: Long)
+
+    @Query("DELETE FROM ad_orders WHERE advertiserId = :advertiserId")
+    suspend fun deleteOrdersForAdvertiser(advertiserId: Long)
 
     // Ad orders
     @Query("SELECT * FROM ad_orders ORDER BY createdAt DESC")
