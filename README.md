@@ -1,0 +1,20 @@
+# YaHalyava Android App
+
+[![Build YaHalyava APK](https://github.com/waveyaro/YaHalyava-/actions/workflows/build-apk.yml/badge.svg)](https://github.com/waveyaro/YaHalyava-/actions/workflows/build-apk.yml)
+
+## Скачать и установить APK на смартфон Android
+
+- **Последняя автосборка (рекомендуется):**  
+  [Скачать YaHalyava.apk (GitHub Releases)](https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk)
+- **Страница всех релизов:**  
+  [Releases — YaHalyava](https://github.com/waveyaro/YaHalyava-/releases/latest)
+- **Резервная копия сборки из репозитория:**  
+  [Скачать app-debug.apk](https://github.com/waveyaro/YaHalyava-/raw/main/.build-outputs/app-debug.apk)
+
+## Как разрешить установку на Huawei P20 и других Android-смартфонах
+
+1. Скачайте **YaHalyava.apk** в браузере телефона.
+2. Откройте **Настройки → Приложения и уведомления → Доступ к приложениям → Установка неизвестных приложений**.
+3. Выберите браузер (Chrome / Huawei Браузер) или приложение **«Файлы»** и включите **«Разрешить из этого источника»**.
+4. На **Huawei P20 (EMUI)**: дополнительно зайдите в **Настройки → Безопасность и конфиденциальность → Ещё** и при запросе разрешите установку из внешних источников (или нажмите **«Всё равно установить»**).
+5. Откройте скачанный `YaHalyava.apk` из папки **Загрузки** и подтвердите установку.
