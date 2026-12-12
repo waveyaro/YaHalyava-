@@ -74,6 +74,8 @@ import com.example.fcm.YaHalyavaNotificationHelper
 import com.example.firebase.CloudAlertsRepository
 import com.example.firebase.FeedbackEntry
 import com.example.firebase.FeedbackRepository
+import com.example.firebase.HunterBadgeProfile
+import com.example.firebase.HunterQuizRepository
 import com.example.firebase.PersonalizedAlert
 import com.example.firebase.SiteBroadcastAlert
 import com.example.firebase.attemptAutoSignIn
@@ -85,6 +87,7 @@ import com.example.firebase.signOutGoogle
 import com.example.ui.CloudAlertsViewModel
 import com.example.ui.CloudStreamState
 import com.example.ui.FeedbackViewModel
+import com.example.ui.HunterQuizViewModel
 import com.example.ui.PortalText
 import com.example.ui.SmartSearchViewModel
 import com.example.ui.YaHalyavaViewModel
@@ -98,6 +101,7 @@ import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.AdvertiserCabinetScreen
 import com.example.ui.screens.DealDetailScreen
 import com.example.ui.screens.FeedbackScreen
+import com.example.ui.screens.HunterQuizScreen
 import com.example.ui.screens.MenuItemDetailScreen
 import com.example.ui.screens.PortalHomeScreen
 import com.example.ui.screens.SavedDealsScreen
@@ -116,6 +120,7 @@ object Routes {
     const val ADVERTISER_CABINET = "advertiser_cabinet"
     const val USER_CABINET = "user_cabinet"
     const val FEEDBACK = "feedback"
+    const val HUNTER_QUIZ = "hunter_quiz"
 
     fun detail(dealId: Long): String = "deal_detail/$dealId"
     fun menuDetail(menuId: Long): String = "menu_detail/$menuId"
@@ -416,6 +421,43 @@ fun YaHalyavaApp(
         null
     }
 
+    var hunterBadgesState by remember { mutableStateOf<CloudStreamState<List<HunterBadgeProfile>>?>(null) }
+    var equippedHunterBadge by remember { mutableStateOf<HunterBadgeProfile?>(null) }
+    var isSavingHunterQuiz by remember { mutableStateOf(false) }
+
+    val hunterQuizVm: HunterQuizViewModel? = if (firebaseUser != null) {
+        val uid = firebaseUser!!.uid
+        key(uid) {
+            val vm = viewModel<HunterQuizViewModel>(
+                key = "hunter_quiz_$uid",
+                factory = viewModelFactory {
+                    initializer {
+                        HunterQuizViewModel(
+                            repository = HunterQuizRepository(appContext),
+                            currentUserId = uid
+                        )
+                    }
+                }
+            )
+            hunterBadgesState = vm.badgesState.collectAsStateWithLifecycle().value
+            equippedHunterBadge = vm.equippedBadge.collectAsStateWithLifecycle().value
+            isSavingHunterQuiz = vm.isSaving.collectAsStateWithLifecycle().value
+            val quizActionMsg = vm.actionMessage.collectAsStateWithLifecycle().value
+            LaunchedEffect(quizActionMsg) {
+                if (quizActionMsg != null) {
+                    snackbarHostState.showSnackbar(quizActionMsg)
+                    vm.clearActionMessage()
+                }
+            }
+            vm
+        }
+    } else {
+        hunterBadgesState = null
+        equippedHunterBadge = null
+        isSavingHunterQuiz = false
+        null
+    }
+
     val smartSearchVm: SmartSearchViewModel = viewModel()
     val smartSearchUiState by smartSearchVm.uiState.collectAsStateWithLifecycle()
 
@@ -677,6 +719,12 @@ fun YaHalyavaApp(
                                 navController.navigate(Routes.FEEDBACK) {
                                     launchSingleTop = true
                                 }
+                            },
+                            equippedHunterBadge = equippedHunterBadge,
+                            onOpenHunterQuiz = {
+                                navController.navigate(Routes.HUNTER_QUIZ) {
+                                    launchSingleTop = true
+                                }
                             }
                         )
                     }
@@ -827,6 +875,12 @@ fun YaHalyavaApp(
                                     launchSingleTop = true
                                 }
                             },
+                            equippedHunterBadge = equippedHunterBadge,
+                            onOpenHunterQuiz = {
+                                navController.navigate(Routes.HUNTER_QUIZ) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -892,6 +946,60 @@ fun YaHalyavaApp(
                                         he = "הפנייה נמחקה.",
                                         fr = "Retour supprimé.",
                                         ru = "Обращение удалено."
+                                    )
+                                )
+                            },
+                            onShowMessage = viewModel::postStatusMessage,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.HUNTER_QUIZ) {
+                        HunterQuizScreen(
+                            language = language,
+                            isGoogleSignedIn = firebaseUser != null,
+                            googleDisplayName = firebaseUser?.displayName.orEmpty(),
+                            badgesState = hunterBadgesState,
+                            isSaving = isSavingHunterQuiz,
+                            onSaveArchetype = { archetype ->
+                                hunterQuizVm?.saveQuizArchetype(
+                                    archetype = archetype,
+                                    successMessage = PortalText.tr(
+                                        language,
+                                        uk = "Титул «${archetype.germanTitle}» збережено в Firestore!",
+                                        de = "Titel „${archetype.germanTitle}“ in Firestore gespeichert!",
+                                        en = "Unlocked \"${archetype.germanTitle}\" in Firestore!",
+                                        he = "התואר \"${archetype.germanTitle}\" נשמר ב-Firestore!",
+                                        fr = "Titre « ${archetype.germanTitle} » enregistré dans Firestore !",
+                                        ru = "Титул «${archetype.germanTitle}» сохранён в Firestore!"
+                                    )
+                                )
+                            },
+                            onEquipBadge = { badgeId ->
+                                hunterQuizVm?.equipBadge(
+                                    badgeId = badgeId,
+                                    successMessage = PortalText.tr(
+                                        language,
+                                        uk = "Значок активовано!",
+                                        de = "Abzeichen aktiviert!",
+                                        en = "Badge equipped!",
+                                        he = "התג הופעל!",
+                                        fr = "Badge équipé !",
+                                        ru = "Значок надет!"
+                                    )
+                                )
+                            },
+                            onDeleteBadge = { badgeId ->
+                                hunterQuizVm?.deleteBadge(
+                                    badgeId = badgeId,
+                                    successMessage = PortalText.tr(
+                                        language,
+                                        uk = "Значок видалено.",
+                                        de = "Abzeichen entfernt.",
+                                        en = "Badge removed.",
+                                        he = "התג הוסר.",
+                                        fr = "Badge supprimé.",
+                                        ru = "Значок удалён."
                                     )
                                 )
                             },
@@ -1136,6 +1244,12 @@ fun YaHalyavaApp(
                 },
                 onOpenFeedback = {
                     navController.navigate(Routes.FEEDBACK) {
+                        launchSingleTop = true
+                    }
+                },
+                equippedHunterBadge = equippedHunterBadge,
+                onOpenHunterQuiz = {
+                    navController.navigate(Routes.HUNTER_QUIZ) {
                         launchSingleTop = true
                     }
                 }

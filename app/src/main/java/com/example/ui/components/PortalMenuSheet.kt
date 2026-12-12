@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Feedback
@@ -64,6 +65,7 @@ import com.example.data.model.MenuItemEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
 import com.example.data.model.UserAccountEntity
+import com.example.firebase.HunterBadgeProfile
 import com.example.ui.PortalText
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -85,7 +87,9 @@ fun PortalMenuSheet(
     onShowMessage: (String) -> Unit = {},
     currentUser: UserAccountEntity? = null,
     onOpenUserCabinet: () -> Unit = {},
-    onOpenFeedback: () -> Unit = {}
+    onOpenFeedback: () -> Unit = {},
+    equippedHunterBadge: HunterBadgeProfile? = null,
+    onOpenHunterQuiz: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -574,6 +578,72 @@ fun PortalMenuSheet(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = EmeraldSecondary
+                            )
+                        }
+                    }
+                }
+
+                item(key = "menu_hunter_quiz_cta") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                onDismiss()
+                                onOpenHunterQuiz()
+                            }
+                            .testTag("menu_sheet_hunter_quiz")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEvents,
+                                contentDescription = stringResource(R.string.cd_hunter_quiz),
+                                tint = CoralPrimary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (equippedHunterBadge != null) {
+                                        "${equippedHunterBadge.badgeEmoji} ${equippedHunterBadge.germanTitle}"
+                                    } else {
+                                        PortalText.tr(
+                                            language,
+                                            uk = "🇩🇪 Тест мисливця за шарою",
+                                            de = "🇩🇪 Schnäppchen-Typ Quiz",
+                                            en = "🇩🇪 Halyava Hunter Quiz",
+                                            he = "🇩🇪 חידון צייד ההנחות",
+                                            fr = "🇩🇪 Quiz Chasseur de Promos",
+                                            ru = "🇩🇪 Тест охотника за халявой"
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CoralPrimary
+                                )
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Отримай німецький титул та колекціонуй значки",
+                                        de = "Sammle witzige deutsche Spar-Titel & Badges",
+                                        en = "Earn playful German titles & badges in Firestore",
+                                        he = "קבלו תואר גרמני מצחיק ושמרו תגים",
+                                        fr = "Débloque des titres allemands & badges Firestore",
+                                        ru = "Получи шуточный немецкий титул и собери значки"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = CoralPrimary
                             )
                         }
                     }

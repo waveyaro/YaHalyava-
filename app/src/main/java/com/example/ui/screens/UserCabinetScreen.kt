@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Feedback
@@ -98,6 +99,7 @@ import com.example.data.model.PortalLanguage
 import com.example.data.model.SubmissionStatus
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
+import com.example.firebase.HunterBadgeProfile
 import com.example.firebase.SocialAuthProfile
 import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
@@ -160,6 +162,8 @@ fun UserCabinetScreen(
     onSocialAuth: (SocialAuthProfile) -> Unit = {},
     onSwitchToAdvertiserCabinet: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
+    equippedHunterBadge: HunterBadgeProfile? = null,
+    onOpenHunterQuiz: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -260,6 +264,8 @@ fun UserCabinetScreen(
                     onOpenDeal = onOpenDeal,
                     onSwitchToAdvertiserCabinet = onSwitchToAdvertiserCabinet,
                     onOpenFeedback = onOpenFeedback,
+                    equippedHunterBadge = equippedHunterBadge,
+                    onOpenHunterQuiz = onOpenHunterQuiz,
                     onShowMessage = onShowMessage
                 )
             }
@@ -998,6 +1004,8 @@ private fun UserCabinetContent(
     onOpenDeal: (DealEntity) -> Unit,
     onSwitchToAdvertiserCabinet: () -> Unit,
     onOpenFeedback: () -> Unit,
+    equippedHunterBadge: HunterBadgeProfile? = null,
+    onOpenHunterQuiz: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -1054,6 +1062,25 @@ private fun UserCabinetContent(
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                if (equippedHunterBadge != null) {
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = CoralPrimary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .clickable(onClick = onOpenHunterQuiz)
+                            .testTag("user_cabinet_equipped_badge")
+                    ) {
+                        Text(
+                            text = "${equippedHunterBadge.badgeEmoji} ${equippedHunterBadge.germanTitle} (${equippedHunterBadge.badgeLabel})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = CoralPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -1154,6 +1181,42 @@ private fun UserCabinetContent(
                             fr = "Signaler un bug ou suggérer une idée",
                             ru = "Сообщить об ошибке или предложить идею"
                         ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenHunterQuiz,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("user_cabinet_quiz_button")
+                ) {
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberGold)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (equippedHunterBadge != null) {
+                            "${equippedHunterBadge.badgeEmoji} " + PortalText.tr(
+                                language,
+                                uk = "Тест мисливця: колекція німецьких значків",
+                                de = "Schnäppchen-Quiz & Abzeichen-Sammlung",
+                                en = "Halyava Hunter Quiz & German Badges",
+                                he = "חידון צייד ההנחות ותגים גרמניים",
+                                fr = "Quiz Chasseur & Badges Allemands",
+                                ru = "Тест охотника и коллекция немецких значков"
+                            )
+                        } else {
+                            PortalText.tr(
+                                language,
+                                uk = "Пройти тест мисливця за шарою 🇩🇪🦊",
+                                de = "Schnäppchen-Typ Quiz starten 🇩🇪🦊",
+                                en = "Take Halyava Hunter Personality Quiz 🇩🇪🦊",
+                                he = "חידון צייד ההנחות הגרמני 🇩🇪🦊",
+                                fr = "Faire le Quiz Chasseur de Promos 🇩🇪🦊",
+                                ru = "Пройти тест охотника за халявой 🇩🇪🦊"
+                            )
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )

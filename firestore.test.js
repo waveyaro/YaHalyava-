@@ -438,3 +438,157 @@ test("Feedback collection: unauthenticated denied, owner creates/reads own, cros
   );
 });
 
+test("Halyava Hunter Quiz badges: owner reads empty list, unlocks/equips valid archetypes, invalid & cross-user rejected", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Unauthenticated access denied
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("hunter_badges").get());
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Authenticated owner can list an empty hunter_badges subcollection
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").get());
+
+  // Cross-user list/write denied
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("hunter_badges").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Invalid archetype / mismatched badgeId / @DocumentId `id` key / future timestamp denied
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("unknown_badge").set({
+      userId: ALICE_UID,
+      archetypeKey: "unknown_badge",
+      germanTitle: "Falscher Titel",
+      badgeLabel: "Fake",
+      badgeEmoji: "❓",
+      germanMotto: "Ungültig",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      id: "sparfuchs",
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Valid Kotlin-mirrored create payload succeeds for sparfuchs and rabatt_ritter
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt, jeder Gutschein wird gejagt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").set({
+      userId: ALICE_UID,
+      archetypeKey: "rabatt_ritter",
+      germanTitle: "Ritter vom Rabatt-Orden",
+      badgeLabel: "Rabatt-Ritter",
+      badgeEmoji: "🛡️",
+      germanMotto: "Mit Schwert und Kassenbon gegen den Vollpreis!",
+      timesEarned: 1,
+      equipped: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Equip swap & timesEarned increment succeed via partial update
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").update({
+      equipped: false,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").update({
+      equipped: true,
+      timesEarned: 2,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Immutable fields & ghost fields fail on update
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").update({
+      archetypeKey: "gratis_guru",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").update({
+      adminOverride: true,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+

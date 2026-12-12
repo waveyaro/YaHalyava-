@@ -269,6 +269,74 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "HunterBadgeProfile": {
+      "title": "HunterBadgeProfile",
+      "description": "Playful German discount-hunter personality title and badge earned by an authenticated user in the Halyava Hunter Personality Quiz.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching parent users/{userId} wildcard."
+        },
+        "archetypeKey": {
+          "type": "string",
+          "enum": [
+            "sparfuchs",
+            "rabatt_ritter",
+            "gratis_guru",
+            "schnaeppchen_ninja",
+            "gutschein_graf"
+          ],
+          "description": "Deterministic quiz archetype identifier matching badgeId."
+        },
+        "germanTitle": {
+          "type": "string",
+          "description": "Playful German discount-hunter title (e.g. Der Turbo-Sparfuchs)."
+        },
+        "badgeLabel": {
+          "type": "string",
+          "description": "Short German badge label shown on user profile chips."
+        },
+        "badgeEmoji": {
+          "type": "string",
+          "description": "Badge emoji icon."
+        },
+        "germanMotto": {
+          "type": "string",
+          "description": "Humorous German hunter motto."
+        },
+        "timesEarned": {
+          "type": "integer",
+          "description": "Number of times the user unlocked this archetype."
+        },
+        "equipped": {
+          "type": "boolean",
+          "description": "Whether this badge is currently equipped as the user's active profile title."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "archetypeKey",
+        "germanTitle",
+        "badgeLabel",
+        "badgeEmoji",
+        "germanMotto",
+        "timesEarned",
+        "equipped",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -279,6 +347,10 @@
     "/users/{userId}/alerts/{alertId}": {
       "schema": { "$ref": "#/entities/PersonalizedAlert" },
       "description": "User-scoped personalized gift and deal alerts."
+    },
+    "/users/{userId}/hunter_badges/{badgeId}": {
+      "schema": { "$ref": "#/entities/HunterBadgeProfile" },
+      "description": "User-scoped German discount-hunter titles and badges earned from the Halyava Hunter Personality Quiz."
     },
     "/site_alerts/{alertId}": {
       "schema": { "$ref": "#/entities/SiteBroadcastAlert" },

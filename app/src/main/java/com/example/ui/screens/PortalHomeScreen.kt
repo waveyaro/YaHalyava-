@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalOffer
@@ -77,6 +78,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
 import com.example.data.model.UserAccountEntity
+import com.example.firebase.HunterBadgeProfile
 import com.example.ui.PortalText
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.DealFeedCard
@@ -132,7 +134,9 @@ fun PortalHomeScreen(
     onInstallAppUpdate: () -> Unit = {},
     onDismissAppUpdate: (Int) -> Unit = {},
     onDismissLiveAnnouncement: (String) -> Unit = {},
-    onOpenFeedback: () -> Unit = {}
+    onOpenFeedback: () -> Unit = {},
+    equippedHunterBadge: HunterBadgeProfile? = null,
+    onOpenHunterQuiz: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -494,6 +498,79 @@ fun PortalHomeScreen(
                                         he = "הרשמה באימייל או בטלפון — צברו מטבעות וזכו בפרסים!",
                                         fr = "Inscription par e-mail ou téléphone — gagnez des cadeaux !",
                                         ru = "Регистрация по Email или телефону — копите бонусы, приглашайте друзей и выигрывайте призы!"
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "home_hunter_quiz_card") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenHunterQuiz)
+                        .testTag("home_hunter_quiz_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = stringResource(R.string.cd_hunter_quiz),
+                            tint = CoralPrimary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (equippedHunterBadge != null) {
+                                    "${equippedHunterBadge.badgeEmoji} ${equippedHunterBadge.germanTitle}"
+                                } else {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "🇩🇪 Тест мисливця за шарою: хто ти?",
+                                        de = "🇩🇪 Schnäppchen-Typ Test: Wer bist du?",
+                                        en = "🇩🇪 Halyava Hunter Personality Quiz",
+                                        he = "🇩🇪 חידון צייד ההנחות: מי אתה?",
+                                        fr = "🇩🇪 Quiz Chasseur de Promos Allemand",
+                                        ru = "🇩🇪 Тест охотника за халявой: кто ты?"
+                                    )
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CoralPrimary
+                            )
+                            Text(
+                                text = if (equippedHunterBadge != null) {
+                                    "„${equippedHunterBadge.germanMotto}“ • " + PortalText.tr(
+                                        language,
+                                        uk = "Змінити значок →",
+                                        de = "Abzeichen wechseln →",
+                                        en = "Switch or collect all 5 →",
+                                        he = "החלף תג →",
+                                        fr = "Changer de badge →",
+                                        ru = "Сменить значок →"
+                                    )
+                                } else {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Отримай жартівливий німецький титул і значок у Firestore!",
+                                        de = "Hol dir deinen witzigen deutschen Spar-Titel & Badge!",
+                                        en = "Unlock playful German discount-hunter titles & badges!",
+                                        he = "פתחו תארים ותגים גרמניים מצחיקים ב-Firestore!",
+                                        fr = "Débloque ton titre allemand humoristique et tes badges !",
+                                        ru = "Получи шуточный немецкий титул и значок в Firestore!"
                                     )
                                 },
                                 style = MaterialTheme.typography.bodySmall,

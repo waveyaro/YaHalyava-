@@ -108,6 +108,30 @@ service cloud.firestore {
              (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 40)) &&
              isValidFeedbackStatus(data.status) &&
              (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+              data.createdAt is timestamp && data.createdAt <= request.time &&
+              data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHunterArchetype(key) {
+      return key is string && key in [
+        'sparfuchs',
+        'rabatt_ritter',
+        'gratis_guru',
+        'schnaeppchen_ninja',
+        'gutschein_graf'
+      ];
+    }
+
+    function isValidHunterBadge(data, pathUserId, pathBadgeId) {
+      return data.userId is string && data.userId == pathUserId &&
+             data.archetypeKey is string && data.archetypeKey == pathBadgeId &&
+             isValidHunterArchetype(data.archetypeKey) &&
+             data.germanTitle is string && data.germanTitle.size() >= 3 && data.germanTitle.size() <= 100 &&
+             data.badgeLabel is string && data.badgeLabel.size() >= 3 && data.badgeLabel.size() <= 60 &&
+             data.badgeEmoji is string && data.badgeEmoji.size() >= 1 && data.badgeEmoji.size() <= 16 &&
+             data.germanMotto is string && data.germanMotto.size() >= 5 && data.germanMotto.size() <= 280 &&
+             data.timesEarned is int && data.timesEarned >= 1 && data.timesEarned <= 10000 &&
+             data.equipped is bool &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -186,6 +210,43 @@ service cloud.firestore {
                          );
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(alertId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /hunter_badges/{badgeId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(badgeId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(badgeId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'archetypeKey', 'germanTitle', 'badgeLabel',
+                           'badgeEmoji', 'germanMotto', 'timesEarned', 'equipped',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'archetypeKey', 'germanTitle', 'badgeLabel',
+                           'badgeEmoji', 'germanMotto', 'timesEarned', 'equipped',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHunterBadge(incoming(), userId, badgeId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(badgeId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidHunterBadge(incoming(), userId, badgeId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().archetypeKey == existing().archetypeKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'germanTitle', 'badgeLabel', 'badgeEmoji', 'germanMotto',
+                           'timesEarned', 'equipped', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(badgeId) && (isOwner(userId) || isAdmin());
       }
     }
 
