@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocalShipping
@@ -158,6 +159,7 @@ fun UserCabinetScreen(
     onShowMessage: (String) -> Unit,
     onSocialAuth: (SocialAuthProfile) -> Unit = {},
     onSwitchToAdvertiserCabinet: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -257,6 +259,7 @@ fun UserCabinetScreen(
                     onJoinGiveaway = onJoinGiveaway,
                     onOpenDeal = onOpenDeal,
                     onSwitchToAdvertiserCabinet = onSwitchToAdvertiserCabinet,
+                    onOpenFeedback = onOpenFeedback,
                     onShowMessage = onShowMessage
                 )
             }
@@ -994,6 +997,7 @@ private fun UserCabinetContent(
     onJoinGiveaway: (Long) -> Unit,
     onOpenDeal: (DealEntity) -> Unit,
     onSwitchToAdvertiserCabinet: () -> Unit,
+    onOpenFeedback: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -1125,6 +1129,30 @@ private fun UserCabinetContent(
                             he = "📣 רוצה לפרסם מוצר משלך? ← עבור לאזור מפרסם",
                             fr = "📣 Promouvoir votre produit ? → Espace Annonceur",
                             ru = "📣 Хотите прорекламировать свой продукт? → Кабинет рекламодателя"
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenFeedback,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("user_cabinet_feedback_button")
+                ) {
+                    Icon(Icons.Rounded.Feedback, contentDescription = null, modifier = Modifier.size(16.dp), tint = CoralPrimary)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Повідомити про помилку або запропонувати ідею",
+                            de = "Fehler melden oder Funktion vorschlagen",
+                            en = "Report an Issue or Suggest a Feature",
+                            he = "דווח על תקלה או הצע רעיון",
+                            fr = "Signaler un bug ou suggérer une idée",
+                            ru = "Сообщить об ошибке или предложить идею"
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold

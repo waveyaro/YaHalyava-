@@ -17,4 +17,5 @@
     <string name="cd_notifications_bell">Real-time alerts and notifications</string>
     <string name="cd_smart_search">AI smart search and match</string>
     <string name="cd_dismiss_banner">Dismiss banner</string>
+    <string name="cd_feedback">Feedback and bug reports</string>
 </resources>

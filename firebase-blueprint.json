@@ -198,6 +198,77 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "User-submitted issue report or feature suggestion stored in the top-level feedback collection for administrator review.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the registered author."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the submitting user."
+        },
+        "authorEmail": {
+          "type": "string",
+          "description": "Optional verified email of the submitting user (owner and admin access only)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ISSUE", "FEATURE"],
+          "description": "Feedback kind: issue report or feature suggestion."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["UI_UX", "DEALS", "ALERTS", "UPDATES", "OTHER"],
+          "description": "App area related to the feedback."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short summary title (3 to 120 characters)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed description of the issue or feature idea (10 to 2000 characters)."
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Optional app version string captured on submission."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["NEW", "IN_REVIEW", "PLANNED", "RESOLVED", "CLOSED"],
+          "description": "Admin moderation and review status."
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Optional administrator response or review note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "authorName",
+        "type",
+        "category",
+        "title",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -212,6 +283,10 @@
     "/site_alerts/{alertId}": {
       "schema": { "$ref": "#/entities/SiteBroadcastAlert" },
       "description": "Published real-time alerts for new site content and updates."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "Registered user issue reports and feature suggestions for administrator review."
     }
   }
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Menu
@@ -104,7 +105,11 @@ import com.example.data.model.ThemeMode
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import com.example.data.model.detectCalendarHoliday
+import com.example.firebase.FeedbackEntry
+import com.example.firebase.FeedbackStatus
+import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
+import com.example.ui.components.AdminFeedbackReviewTab
 import com.example.ui.components.CustomIconOrEmoji
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
@@ -195,7 +200,10 @@ fun AdminDashboardScreen(
     onOpenCloudAlerts: () -> Unit = {},
     gitHubSyncState: GitHubSyncUiState = GitHubSyncUiState(),
     onSyncGitHubNow: () -> Unit = {},
-    onInstallGitHubUpdateNow: () -> Unit = {}
+    onInstallGitHubUpdateNow: () -> Unit = {},
+    adminFeedbackState: CloudStreamState<List<FeedbackEntry>>? = null,
+    onReviewFeedback: (String, FeedbackStatus, String) -> Unit = { _, _, _ -> },
+    onDeleteFeedback: (String) -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -466,6 +474,18 @@ fun AdminDashboardScreen(
                     text = { Text(PortalText.tr(language, "Налаштування", "Konto", "Settings", "הגדרות", "Paramètres", "Настройки")) },
                     icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
                     modifier = Modifier.testTag("admin_tab_settings")
+                )
+                val feedbackCountSuffix = if (adminFeedbackState is CloudStreamState.Success) {
+                    " (${adminFeedbackState.data.size})"
+                } else {
+                    ""
+                }
+                Tab(
+                    selected = selectedTab == 6,
+                    onClick = { selectedTab = 6 },
+                    text = { Text("${PortalText.tr(language, "Відгуки", "Feedback", "Feedback", "משוב", "Retours", "Отзывы")}$feedbackCountSuffix") },
+                    icon = { Icon(Icons.Rounded.Feedback, contentDescription = null) },
+                    modifier = Modifier.testTag("admin_tab_feedback")
                 )
             }
 
@@ -1630,6 +1650,18 @@ fun AdminDashboardScreen(
                             YarovoyStudioFooter(language = language)
                         }
                     }
+                }
+
+                6 -> {
+                    AdminFeedbackReviewTab(
+                        language = language,
+                        isGoogleSignedIn = isGoogleSignedIn,
+                        googleEmail = googleEmail,
+                        adminFeedbackState = adminFeedbackState,
+                        onReviewFeedback = onReviewFeedback,
+                        onDeleteFeedback = onDeleteFeedback,
+                        onShowMessage = onShowMessage
+                    )
                 }
             }
         }

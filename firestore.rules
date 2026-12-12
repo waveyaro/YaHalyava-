@@ -85,6 +85,33 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidFeedbackType(t) {
+      return t is string && t in ['ISSUE', 'FEATURE'];
+    }
+
+    function isValidFeedbackCategory(c) {
+      return c is string && c in ['UI_UX', 'DEALS', 'ALERTS', 'UPDATES', 'OTHER'];
+    }
+
+    function isValidFeedbackStatus(s) {
+      return s is string && s in ['NEW', 'IN_REVIEW', 'PLANNED', 'RESOLVED', 'CLOSED'];
+    }
+
+    function isValidFeedbackEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+             (!('authorEmail' in data) || (data.authorEmail is string && data.authorEmail.size() <= 160)) &&
+             isValidFeedbackType(data.type) &&
+             isValidFeedbackCategory(data.category) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+             (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 40)) &&
+             isValidFeedbackStatus(data.status) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /admins/{adminId} {
       allow get: if isSignedIn() && request.auth.uid == adminId;
       allow list, write: if false;
@@ -199,6 +226,58 @@ service cloud.firestore {
                        ]);
 
       allow delete: if isSignedIn() && isValidId(alertId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'NEW' &&
+                       !('adminNote' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'authorName', 'type', 'category',
+                         'title', 'message', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'authorName', 'authorEmail', 'type', 'category',
+                         'title', 'message', 'appVersion', 'status', 'adminNote',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFeedbackEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       isValidFeedbackEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'NEW' &&
+                           incoming().status == 'NEW' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'type', 'category', 'title', 'message', 'appVersion', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(feedbackId) && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
     }
   }
 }

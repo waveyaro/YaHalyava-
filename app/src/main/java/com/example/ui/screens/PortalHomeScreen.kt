@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -130,7 +131,8 @@ fun PortalHomeScreen(
     gitHubSyncState: GitHubSyncUiState = GitHubSyncUiState(),
     onInstallAppUpdate: () -> Unit = {},
     onDismissAppUpdate: (Int) -> Unit = {},
-    onDismissLiveAnnouncement: (String) -> Unit = {}
+    onDismissLiveAnnouncement: (String) -> Unit = {},
+    onOpenFeedback: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -706,6 +708,61 @@ fun PortalHomeScreen(
                         onShowMessage = onShowMessage,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
+                }
+            }
+
+            item(key = "home_feedback_cta") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenFeedback)
+                        .testTag("home_open_feedback_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Feedback,
+                            contentDescription = stringResource(R.string.cd_feedback),
+                            tint = CoralPrimary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Знайшли помилку чи маєте ідею?",
+                                    de = "Fehler gefunden oder Idee?",
+                                    en = "Found a Bug or Have an Idea?",
+                                    he = "מצאתם תקלה או יש לכם רעיון?",
+                                    fr = "Un bug ou une suggestion ?",
+                                    ru = "Нашли ошибку или есть идея?"
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Надішліть відгук розробнику та адміністратору",
+                                    de = "Feedback direkt an unser Team senden",
+                                    en = "Submit feedback directly for admin review",
+                                    he = "שלחו משוב ישיר לבדיקת הצוות",
+                                    fr = "Envoyez votre retour à l'équipe admin",
+                                    ru = "Отправьте отзыв на рассмотрение администратору"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 

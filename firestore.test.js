@@ -267,3 +267,174 @@ test("Site broadcast alerts: filtered published query succeeds, unfiltered fails
     })
   );
 });
+
+test("Feedback collection: unauthenticated denied, owner creates/reads own, cross-user denied, admin reviews", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const spoofedAdminDb = testEnv.authenticatedContext("spoof_admin", {
+    email: "waveyaro@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Unauthenticated read/write fails
+  await assertFails(unauthDb.collection("feedback").get());
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_unauth").set({
+      userId: ALICE_UID,
+      authorName: "Anon",
+      type: "ISSUE",
+      category: "UI_UX",
+      title: "Broken button",
+      message: "Cannot tap button on home screen.",
+      status: "NEW",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner cannot pre-set RESOLVED status, adminNote, @DocumentId id, or future timestamp
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_bad_status").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "ISSUE",
+      category: "DEALS",
+      title: "Bad status",
+      message: "Trying to skip status workflow.",
+      status: "RESOLVED",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_bad_note").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "FEATURE",
+      category: "ALERTS",
+      title: "Pre-filled adminNote",
+      message: "Trying to spoof adminNote on create.",
+      status: "NEW",
+      adminNote: "Approved by myself",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_bad_id").set({
+      id: "fb_bad_id",
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "ISSUE",
+      category: "OTHER",
+      title: "Has document id key",
+      message: "Must reject payload containing @DocumentId id field.",
+      status: "NEW",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_future").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "ISSUE",
+      category: "OTHER",
+      title: "Future time",
+      message: "Timestamp in future must fail.",
+      status: "NEW",
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Valid Kotlin-mirrored create payload succeeds (NO id, optional fields omitted when blank)
+  await assertSucceeds(
+    aliceDb.collection("feedback").doc("fb_1").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      authorEmail: "alice@example.com",
+      type: "FEATURE",
+      category: "DEALS",
+      title: "Add price history graph",
+      message: "Would love to see how deal discounts changed over the last 30 days.",
+      appVersion: "1.0",
+      status: "NEW",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner filtered query succeeds; unfiltered query fails
+  await assertSucceeds(
+    aliceDb.collection("feedback").where("userId", "==", ALICE_UID).get()
+  );
+  await assertFails(aliceDb.collection("feedback").get());
+
+  // Cross-user read & write fail (protects authorEmail PII)
+  await assertFails(bobDb.collection("feedback").doc("fb_1").get());
+  await assertFails(bobDb.collection("feedback").where("userId", "==", ALICE_UID).get());
+  await assertFails(
+    bobDb.collection("feedback").doc("fb_1").update({
+      title: "Hijacked",
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Owner cannot escalate status or edit adminNote
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_1").update({
+      status: "PLANNED",
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Owner can edit content while status is NEW
+  await assertSucceeds(
+    aliceDb.collection("feedback").doc("fb_1").update({
+      title: "Add 30-day deal price chart",
+      updatedAt: new Date(Date.now() - 1500),
+    })
+  );
+
+  // Unverified admin email spoof rejected
+  await assertFails(spoofedAdminDb.collection("feedback").get());
+  await assertFails(
+    spoofedAdminDb.collection("feedback").doc("fb_1").update({
+      status: "IN_REVIEW",
+      adminNote: "Spoofed review",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Verified admin can list all feedback and update review status + adminNote
+  await assertSucceeds(adminDb.collection("feedback").get());
+  await assertSucceeds(
+    adminDb.collection("feedback").doc("fb_1").update({
+      status: "PLANNED",
+      adminNote: "Scheduled for next release!",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Once status is no longer NEW, owner cannot overwrite submitted content
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_1").update({
+      message: "Retroactively changing approved message.",
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+});
+

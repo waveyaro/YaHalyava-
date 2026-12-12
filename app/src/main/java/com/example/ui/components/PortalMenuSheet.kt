@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -83,7 +84,8 @@ fun PortalMenuSheet(
     socialChannels: List<SocialChannelEntity> = emptyList(),
     onShowMessage: (String) -> Unit = {},
     currentUser: UserAccountEntity? = null,
-    onOpenUserCabinet: () -> Unit = {}
+    onOpenUserCabinet: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -572,6 +574,67 @@ fun PortalMenuSheet(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = EmeraldSecondary
+                            )
+                        }
+                    }
+                }
+
+                item(key = "menu_feedback_cta") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                onDismiss()
+                                onOpenFeedback()
+                            }
+                            .testTag("menu_sheet_feedback")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Feedback,
+                                contentDescription = stringResource(R.string.cd_feedback),
+                                tint = CoralPrimary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "💬 Повідомити про помилку / Ідея",
+                                        de = "💬 Fehler melden / Idee vorschlagen",
+                                        en = "💬 Report Issue / Suggest Feature",
+                                        he = "💬 דיווח על תקלה / הצעת רעיון",
+                                        fr = "💬 Signaler un bug / Suggérer une idée",
+                                        ru = "💬 Сообщить об ошибке / Идея"
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Прямий зв'язок з командою та статус розгляду",
+                                        de = "Direkt an das Admin-Team mit Live-Status",
+                                        en = "Saved to Firestore for administrator review",
+                                        he = "נשמר ישירות לבדיקת המנהלים ב-Firestore",
+                                        fr = "Envoyé à l'équipe admin avec suivi en direct",
+                                        ru = "Прямая отправка администратору и статус проверки"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
