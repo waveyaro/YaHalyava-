@@ -392,6 +392,38 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CloudBookmark": {
+      "title": "CloudBookmark",
+      "description": "User-saved deal bookmark synced in real time across devices via Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID matching parent users/{userId} wildcard." },
+        "bookmarkKey": { "type": "string", "description": "Deterministic deal sync key or fallback key matching document ID." },
+        "dealId": { "type": "integer", "description": "Local Room deal ID when saved." },
+        "title": { "type": "string", "description": "Deal headline at bookmark time." },
+        "brandName": { "type": "string", "description": "Optional store or brand name." },
+        "promoCode": { "type": "string", "description": "Optional promo code." },
+        "targetUrl": { "type": "string", "description": "Optional deal URL." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "bookmarkKey",
+        "dealId",
+        "title",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -406,6 +438,10 @@
     "/users/{userId}/hunter_badges/{badgeId}": {
       "schema": { "$ref": "#/entities/HunterBadgeProfile" },
       "description": "User-scoped German discount-hunter titles and badges earned from the Halyava Hunter Personality Quiz."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/CloudBookmark" },
+      "description": "User-scoped saved deal bookmarks synchronized across devices."
     },
     "/site_alerts/{alertId}": {
       "schema": { "$ref": "#/entities/SiteBroadcastAlert" },

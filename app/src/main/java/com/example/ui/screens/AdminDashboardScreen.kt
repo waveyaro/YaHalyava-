@@ -109,6 +109,7 @@ import com.example.data.model.UserSubmissionEntity
 import com.example.data.model.detectCalendarHoliday
 import com.example.firebase.FeedbackEntry
 import com.example.firebase.FeedbackStatus
+import com.example.ui.AdminAiDraftState
 import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
 import com.example.ui.components.AdminFeedbackReviewTab
@@ -209,7 +210,10 @@ fun AdminDashboardScreen(
     onCopyPortalFeedJson: () -> Unit = {},
     adminFeedbackState: CloudStreamState<List<FeedbackEntry>>? = null,
     onReviewFeedback: (String, FeedbackStatus, String) -> Unit = { _, _, _ -> },
-    onDeleteFeedback: (String) -> Unit = {}
+    onDeleteFeedback: (String) -> Unit = {},
+    adminAiDraftState: AdminAiDraftState = AdminAiDraftState.Idle,
+    onGenerateAdminDealCopy: (title: String, brand: String, url: String, promoCode: String) -> Unit = { _, _, _, _ -> },
+    onResetAdminAiDraft: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -1724,7 +1728,10 @@ fun AdminDashboardScreen(
                 onShowMessage(
                     PortalText.tr(language, "Матеріал збережено", "Material gespeichert", "Deal saved", "המבצע נשמר", "Offre enregistrée", "Материал сохранён")
                 )
-            }
+            },
+            adminAiDraftState = adminAiDraftState,
+            onGenerateAiCopy = onGenerateAdminDealCopy,
+            onResetAiDraft = onResetAdminAiDraft
         )
     }
 

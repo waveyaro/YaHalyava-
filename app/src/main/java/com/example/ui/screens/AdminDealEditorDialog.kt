@@ -19,10 +19,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,16 +57,21 @@ import com.example.data.model.DealBadge
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
+import com.example.ui.AdminAiDraftState
 import com.example.ui.PortalText
 import com.example.ui.components.DealMediaImage
 import com.example.ui.theme.CoralPrimary
+import com.example.ui.theme.EmeraldSecondary
 
 @Composable
 fun AdminDealEditorDialog(
     initialDeal: DealEntity?,
     language: PortalLanguage,
     onDismiss: () -> Unit,
-    onSave: (DealEntity) -> Unit
+    onSave: (DealEntity) -> Unit,
+    adminAiDraftState: AdminAiDraftState = AdminAiDraftState.Idle,
+    onGenerateAiCopy: (title: String, brand: String, url: String, promoCode: String) -> Unit = { _, _, _, _ -> },
+    onResetAiDraft: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -87,6 +95,20 @@ fun AdminDealEditorDialog(
     var isFeatured by remember { mutableStateOf(initialDeal?.isFeatured ?: false) }
     var isPublished by remember { mutableStateOf(initialDeal?.isPublished ?: true) }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        onResetAiDraft()
+    }
+
+    LaunchedEffect(adminAiDraftState) {
+        if (adminAiDraftState is AdminAiDraftState.Ready) {
+            summary = adminAiDraftState.summary
+            description = adminAiDraftState.description
+            validationError = null
+        } else if (adminAiDraftState is AdminAiDraftState.Error) {
+            validationError = adminAiDraftState.message
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -250,6 +272,44 @@ fun AdminDealEditorDialog(
                             }
                         )
                     }
+                }
+
+                OutlinedButton(
+                    onClick = { onGenerateAiCopy(title, brandName, targetUrl, promoCode) },
+                    enabled = adminAiDraftState !is AdminAiDraftState.Loading,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("editor_generate_ai_copy_btn")
+                ) {
+                    if (adminAiDraftState is AdminAiDraftState.Loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = EmeraldSecondary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = EmeraldSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        PortalText.tr(
+                            language,
+                            uk = "✨ Згенерувати гуморний опис ІІ",
+                            de = "✨ KI-Text mit Humor generieren",
+                            en = "✨ Generate witty AI copy",
+                            he = "✨ צור תיאור מצחיק ב-AI",
+                            fr = "✨ Générer un texte IA drôle",
+                            ru = "✨ Сгенерировать описание с юмором (ИИ)"
+                        ),
+                        color = EmeraldSecondary
+                    )
                 }
 
                 OutlinedTextField(

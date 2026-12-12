@@ -707,4 +707,55 @@ test("Portal Content OTA sync: admin can publish & update; signed-in users read 
   );
 });
 
+test("User Cloud Bookmarks: owner can create, list, update, and delete; cross-user and invalid writes fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 5000);
 
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").set({
+      userId: ALICE_UID,
+      bookmarkKey: "promoter_coffee_1",
+      dealId: 42,
+      title: "Free Espresso at YaHalyava Partner",
+      brandName: "YaHalyava x Coffee",
+      promoCode: "COFFEE0",
+      targetUrl: "https://yarprint.pp.ua",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").update({
+      title: "Free Espresso Updated",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Cross-user access denied
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").delete()
+  );
+
+  // Immutable bookmarkKey cannot change
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").update({
+      bookmarkKey: "other_key",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").delete()
+  );
+});

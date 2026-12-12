@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -89,7 +90,8 @@ fun PortalMenuSheet(
     onOpenUserCabinet: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
     equippedHunterBadge: HunterBadgeProfile? = null,
-    onOpenHunterQuiz: () -> Unit = {}
+    onOpenHunterQuiz: () -> Unit = {},
+    onOpenAiAssistant: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -569,6 +571,68 @@ fun PortalMenuSheet(
                                         he = "כניסה באימייל/טלפון, הצעות מבצעים ומתנות בדואר",
                                         fr = "Connexion e-mail/tél., offres, adresse postale & parrainage",
                                         ru = "Вход по Email/тел., свои акции, адрес для подарков и друзья"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = EmeraldSecondary
+                            )
+                        }
+                    }
+                }
+
+                item(key = "menu_ai_assistant_cta") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                onDismiss()
+                                onOpenAiAssistant()
+                            }
+                            .testTag("menu_sheet_ai_assistant")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = stringResource(R.string.cd_ai_assistant),
+                                tint = EmeraldSecondary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "🤖 ІІ-Помічник YaHalyava (безкоштовно)",
+                                        de = "🤖 YaHalyava KI-Assistent (kostenlos)",
+                                        en = "🤖 YaHalyava AI Copilot (Free)",
+                                        he = "🤖 עוזר AI של YaHalyava (חינם)",
+                                        fr = "🤖 Assistant IA YaHalyava (Gratuit)",
+                                        ru = "🤖 ИИ-Помощник YaHalyava (бесплатно)"
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = EmeraldSecondary
+                                )
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Чат про акції, перевірка підвохів і аналіз фото чеків/флаєрів",
+                                        de = "Chat zu Deals, Bedingungen prüfen & Foto-Analyse",
+                                        en = "Ask about deals, check catches & analyze photos",
+                                        he = "צ'אט על מבצעים, בדיקת תנאים וניתוח תמונות",
+                                        fr = "Posez vos questions, vérifiez les pièges et photos",
+                                        ru = "Чат про акции, проверка условий и анализ фото флаеров"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

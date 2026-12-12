@@ -136,7 +136,8 @@ fun PortalHomeScreen(
     onDismissLiveAnnouncement: (String) -> Unit = {},
     onOpenFeedback: () -> Unit = {},
     equippedHunterBadge: HunterBadgeProfile? = null,
-    onOpenHunterQuiz: () -> Unit = {}
+    onOpenHunterQuiz: () -> Unit = {},
+    onOpenAiAssistant: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -293,26 +294,67 @@ fun PortalHomeScreen(
                             .testTag("open_smart_search_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = stringResource(R.string.cd_smart_search),
+                                tint = CoralPrimary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Підбір",
+                                    de = "Suche",
+                                    en = "Match",
+                                    he = "חיפוש",
+                                    fr = "Match",
+                                    ru = "Подбор"
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenAiAssistant)
+                            .testTag("open_ai_assistant_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = stringResource(R.string.cd_smart_search),
-                                tint = CoralPrimary,
-                                modifier = Modifier.size(18.dp)
+                                contentDescription = stringResource(R.string.cd_ai_assistant),
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(17.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    uk = "Розумний підбір",
-                                    de = "Smart Suche",
-                                    en = "Smart Search & Match",
-                                    he = "חיפוש חכם",
-                                    fr = "Recherche IA",
-                                    ru = "Умный подбор"
+                                    uk = "ІІ-Чат",
+                                    de = "KI-Chat",
+                                    en = "AI Chat",
+                                    he = "צ'אט AI",
+                                    fr = "Chat IA",
+                                    ru = "ИИ-Чат"
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
@@ -333,9 +375,9 @@ fun PortalHomeScreen(
                             .testTag("open_cloud_alerts_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             BadgedBox(
                                 badge = {
@@ -353,19 +395,11 @@ fun PortalHomeScreen(
                                     imageVector = Icons.Rounded.NotificationsActive,
                                     contentDescription = stringResource(R.string.cd_notifications_bell),
                                     tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                             Text(
-                                text = PortalText.tr(
-                                    language,
-                                    uk = "FCM Сповіщення",
-                                    de = "FCM Alerts",
-                                    en = "FCM Alerts",
-                                    he = "התראות FCM",
-                                    fr = "Alertes FCM",
-                                    ru = "FCM Уведомления"
-                                ),
+                                text = "FCM",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,

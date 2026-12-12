@@ -37,10 +37,15 @@ import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import com.example.data.model.resolveActiveHolidayState
 import com.example.data.model.resolveEffectiveHoliday
+import com.example.firebase.CloudBookmarkEntry
+import com.example.firebase.CloudBookmarksRepository
 import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.PortalContentItem
 import com.example.firebase.PortalContentType
 import com.example.firebase.SocialAuthProfile
+import com.example.firebase.YaHalyavaAnalytics
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.example.ui.components.resolveModerationErrorMessage
 import java.util.Calendar
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -156,6 +161,7 @@ class YaHalyavaViewModel(
     private var timerJob: Job? = null
     private var apkDownloadJob: Job? = null
     private var pendingInstallAfterPermission = false
+    private var previousCloudBookmarkKeys: Set<String> = emptySet()
 
     private val clockTickerFlow: Flow<Long> = flow {
         while (true) {
@@ -722,6 +728,15 @@ class YaHalyavaViewModel(
         }
     }
 
+    fun applyCloudBookmarks(entries: List<CloudBookmarkEntry>) {
+        viewModelScope.launch {
+            val newKeys = entries.map { it.bookmarkKey }.toSet()
+            val removedKeys = previousCloudBookmarkKeys - newKeys
+            previousCloudBookmarkKeys = newKeys
+            repository.applyCloudBookmarks(entries, removedKeys)
+        }
+    }
+
     fun publishAllContentToCloudOta() {
         if (_gitHubSyncState.value.isPublishingCloudOta) return
         viewModelScope.launch {
@@ -972,13 +987,35 @@ class YaHalyavaViewModel(
 
     fun toggleBookmark(deal: DealEntity) {
         viewModelScope.launch {
+            val nextBookmarked = !deal.isBookmarked
             repository.toggleBookmark(deal.id, deal.isBookmarked)
+            YaHalyavaAnalytics.logBookmarkToggled(adminPrefs.appContext, deal.id, nextBookmarked)
+            val signedInUid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+            if (!signedInUid.isNullOrBlank()) {
+                runCatching {
+                    val repo = CloudBookmarksRepository(adminPrefs.appContext)
+                    if (nextBookmarked) {
+                        repo.saveBookmark(deal)
+                    } else {
+                        repo.removeBookmark(deal)
+                    }
+                }
+            }
         }
     }
 
     fun recordDealView(dealId: Long) {
         viewModelScope.launch {
             repository.incrementDealViews(dealId)
+            val deal = repository.observeDeal(dealId).first()
+            if (deal != null) {
+                YaHalyavaAnalytics.logDealViewed(
+                    adminPrefs.appContext,
+                    dealId,
+                    deal.category,
+                    deal.brandName
+                )
+            }
         }
     }
 

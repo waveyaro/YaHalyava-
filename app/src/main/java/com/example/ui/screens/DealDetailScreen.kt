@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Schedule
@@ -34,9 +35,11 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -62,6 +65,8 @@ import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
+import com.example.ui.DealAiHelperMode
+import com.example.ui.DealAiHelperState
 import com.example.ui.PortalText
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.BadgePill
@@ -88,7 +93,10 @@ fun DealDetailScreen(
     onAdClick: (AdPlacementEntity) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
-    socialChannels: List<SocialChannelEntity> = emptyList()
+    socialChannels: List<SocialChannelEntity> = emptyList(),
+    dealAiHelperState: DealAiHelperState = DealAiHelperState.Idle,
+    onRunDealAiHelper: (DealEntity, DealAiHelperMode) -> Unit = { _, _ -> },
+    onResetDealAiHelper: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -98,6 +106,7 @@ fun DealDetailScreen(
         if (deal != null) {
             onViewRecorded(deal.id)
         }
+        onResetDealAiHelper()
     }
 
     if (deal == null) {
@@ -444,6 +453,167 @@ fun DealDetailScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+
+            item(key = "deal_ai_helper_card") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                    border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = EmeraldSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "ІІ-помічник по цій акції (безкоштовно)",
+                                    de = "KI-Helfer zu diesem Deal (kostenlos)",
+                                    en = "Free AI Deal Assistant",
+                                    he = "עוזר AI למבצע (חינם)",
+                                    fr = "Assistant IA gratuit pour cette offre",
+                                    ru = "ИИ-помощник по этой акции (бесплатно)"
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = EmeraldSecondary
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onRunDealAiHelper(deal, DealAiHelperMode.CATCH_AND_TIPS) },
+                                enabled = dealAiHelperState !is DealAiHelperState.Loading,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("deal_ai_check_catch_btn")
+                            ) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "🔍 Перевірити підвох",
+                                        de = "🔍 Haken prüfen",
+                                        en = "🔍 Check catch",
+                                        he = "🔍 בדוק תנאים",
+                                        fr = "🔍 Vérifier piège",
+                                        ru = "🔍 Проверить подвох"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { onRunDealAiHelper(deal, DealAiHelperMode.FUNNY_SHARE_POST) },
+                                enabled = dealAiHelperState !is DealAiHelperState.Loading,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("deal_ai_funny_post_btn")
+                            ) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "😂 Пост з гумором",
+                                        de = "😂 Lustiger Post",
+                                        en = "😂 Funny post",
+                                        he = "😂 פוסט מצחיק",
+                                        fr = "😂 Post drôle",
+                                        ru = "😂 Весёлый пост"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        when (dealAiHelperState) {
+                            DealAiHelperState.Idle -> Unit
+                            DealAiHelperState.Loading -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = EmeraldSecondary
+                                    )
+                                    Text(
+                                        text = PortalText.tr(language, "ІІ аналізує акцію...", "KI prüft...", "AI is analyzing...", "AI מנתח...", "IA analyse...", "ИИ анализирует акцию..."),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            is DealAiHelperState.Error -> {
+                                Text(
+                                    text = dealAiHelperState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            is DealAiHelperState.Success -> {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = dealAiHelperState.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                clipboard.setText(AnnotatedString(dealAiHelperState.text))
+                                                onShowMessage(
+                                                    PortalText.tr(
+                                                        language,
+                                                        uk = "Текст від ІІ скопійовано!",
+                                                        de = "KI-Text kopiert!",
+                                                        en = "AI text copied!",
+                                                        he = "הטקסט הועתק!",
+                                                        fr = "Texte IA copié !",
+                                                        ru = "Текст от ИИ скопирован!"
+                                                    )
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.testTag("copy_deal_ai_result_btn")
+                                        ) {
+                                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(PortalText.tr(language, "Копіювати", "Kopieren", "Copy", "העתק", "Copier", "Копировать"))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

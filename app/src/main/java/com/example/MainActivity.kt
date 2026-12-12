@@ -81,6 +81,7 @@ import com.example.data.model.ThemeMode
 import com.example.fcm.CloudAlertCategory
 import com.example.fcm.YaHalyavaNotificationHelper
 import com.example.firebase.CloudAlertsRepository
+import com.example.firebase.CloudBookmarksRepository
 import com.example.firebase.FeedbackEntry
 import com.example.firebase.FeedbackRepository
 import com.example.firebase.HunterBadgeProfile
@@ -88,12 +89,14 @@ import com.example.firebase.HunterQuizRepository
 import com.example.firebase.PersonalizedAlert
 import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.SiteBroadcastAlert
+import com.example.firebase.YaHalyavaAnalytics
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.authStateFlow
 import com.example.firebase.configureAppCheck
 import com.example.firebase.safeCreateCredentialManager
 import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutGoogle
+import com.example.ui.AiAssistantViewModel
 import com.example.ui.CloudAlertsViewModel
 import com.example.ui.CloudStreamState
 import com.example.ui.FeedbackViewModel
@@ -101,6 +104,7 @@ import com.example.ui.HunterQuizViewModel
 import com.example.ui.PortalText
 import com.example.ui.SmartSearchViewModel
 import com.example.ui.YaHalyavaViewModel
+import com.example.ui.components.AiAssistantDialog
 import com.example.ui.components.CloudAlertsDialog
 import com.example.ui.components.HolidayVisualOverlay
 import com.example.ui.components.PortalMenuSheet
@@ -388,6 +392,21 @@ fun YaHalyavaApp(
                         viewModel.applyCloudPortalContent(items)
                     }
             }
+            LaunchedEffect(uid) {
+                runCatching { CloudBookmarksRepository(appContext) }
+                    .getOrNull()
+                    ?.observeBookmarks(uid)
+                    ?.catch { error ->
+                        val rootError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (rootError == null && error is CancellationException) throw error
+                        Log.w("YaHalyavaApp", "Cloud bookmarks stream error", rootError ?: error)
+                    }
+                    ?.collect { entries ->
+                        viewModel.applyCloudBookmarks(entries)
+                    }
+            }
             LaunchedEffect(uid, currentUser) {
                 vm.syncCurrentSubscription(currentUser)
             }
@@ -493,9 +512,17 @@ fun YaHalyavaApp(
     val smartSearchVm: SmartSearchViewModel = viewModel()
     val smartSearchUiState by smartSearchVm.uiState.collectAsStateWithLifecycle()
 
+    val aiAssistantVm: AiAssistantViewModel = viewModel()
+    val aiMessages by aiAssistantVm.messages.collectAsStateWithLifecycle()
+    val isAiChatBusy by aiAssistantVm.isChatBusy.collectAsStateWithLifecycle()
+    val aiChatError by aiAssistantVm.chatError.collectAsStateWithLifecycle()
+    val dealAiHelperState by aiAssistantVm.dealHelperState.collectAsStateWithLifecycle()
+    val adminAiDraftState by aiAssistantVm.adminDraftState.collectAsStateWithLifecycle()
+
     var showMenuSheet by rememberSaveable { mutableStateOf(false) }
     var showCloudAlertsDialog by rememberSaveable { mutableStateOf(false) }
     var showSmartSearchDialog by rememberSaveable { mutableStateOf(false) }
+    var showAiAssistantDialog by rememberSaveable { mutableStateOf(false) }
     var showStartupSplash by rememberSaveable { mutableStateOf(true) }
     var homeScrollSignal by remember { mutableIntStateOf(0) }
 
@@ -766,7 +793,8 @@ fun YaHalyavaApp(
                                 navController.navigate(Routes.HUNTER_QUIZ) {
                                     launchSingleTop = true
                                 }
-                            }
+                            },
+                            onOpenAiAssistant = { showAiAssistantDialog = true }
                         )
                     }
 
@@ -798,7 +826,13 @@ fun YaHalyavaApp(
                             onBookmarkToggle = viewModel::toggleBookmark,
                             onAdClick = { ad -> viewModel.recordAdClick(ad.id) },
                             onShowMessage = viewModel::postStatusMessage,
-                            socialChannels = visibleSocialChannels
+                            socialChannels = visibleSocialChannels,
+                            dealAiHelperState = dealAiHelperState,
+                            onRunDealAiHelper = { targetDeal, mode ->
+                                YaHalyavaAnalytics.logAiAssistantUsed(appContext, "deal_${mode.name.lowercase()}")
+                                aiAssistantVm.runDealHelper(targetDeal, mode, language)
+                            },
+                            onResetDealAiHelper = aiAssistantVm::resetDealHelper
                         )
                     }
 
@@ -938,6 +972,7 @@ fun YaHalyavaApp(
                             lastSubmittedId = lastSubmittedFeedbackId,
                             onClearLastSubmitted = { feedbackVm?.clearLastSubmittedId() },
                             onSubmitFeedback = { authorName, authorEmail, type, category, title, message, appVersion ->
+                                YaHalyavaAnalytics.logFeedbackSubmitted(appContext, type.name)
                                 feedbackVm?.submitFeedback(
                                     authorName = authorName,
                                     authorEmail = authorEmail,
@@ -1003,6 +1038,7 @@ fun YaHalyavaApp(
                             badgesState = hunterBadgesState,
                             isSaving = isSavingHunterQuiz,
                             onSaveArchetype = { archetype ->
+                                YaHalyavaAnalytics.logHunterQuizCompleted(appContext, archetype.key)
                                 hunterQuizVm?.saveQuizArchetype(
                                     archetype = archetype,
                                     successMessage = PortalText.tr(
@@ -1243,7 +1279,19 @@ fun YaHalyavaApp(
                                             ru = "Отзыв удалён."
                                         )
                                     )
-                                }
+                                },
+                                adminAiDraftState = adminAiDraftState,
+                                onGenerateAdminDealCopy = { title, brand, url, promo ->
+                                    YaHalyavaAnalytics.logAiAssistantUsed(appContext, "admin_copywriter")
+                                    aiAssistantVm.generateAdminDealCopy(
+                                        title = title,
+                                        brand = brand,
+                                        url = url,
+                                        promoCode = promo,
+                                        language = language
+                                    )
+                                },
+                                onResetAdminAiDraft = aiAssistantVm::resetAdminDraft
                             )
                         }
                     }
@@ -1312,7 +1360,8 @@ fun YaHalyavaApp(
                     navController.navigate(Routes.HUNTER_QUIZ) {
                         launchSingleTop = true
                     }
-                }
+                },
+                onOpenAiAssistant = { showAiAssistantDialog = true }
             )
         }
 
@@ -1397,6 +1446,7 @@ fun YaHalyavaApp(
                 initialQuery = searchQuery,
                 uiState = smartSearchUiState,
                 onRunMatch = { query, bitmap ->
+                    YaHalyavaAnalytics.logSmartSearchUsed(appContext, hasPhoto = bitmap != null)
                     smartSearchVm.runSmartSearch(
                         query = query,
                         imageBitmap = bitmap,
@@ -1411,6 +1461,30 @@ fun YaHalyavaApp(
                     }
                 },
                 onDismiss = { showSmartSearchDialog = false }
+            )
+        }
+
+        if (showAiAssistantDialog) {
+            AiAssistantDialog(
+                language = language,
+                messages = aiMessages,
+                isBusy = isAiChatBusy,
+                errorMessage = aiChatError,
+                onSend = { prompt, bitmap ->
+                    YaHalyavaAnalytics.logAiAssistantUsed(
+                        appContext,
+                        if (bitmap != null) "chat_photo" else "chat_text"
+                    )
+                    aiAssistantVm.sendChatMessage(
+                        promptText = prompt,
+                        imageBitmap = bitmap,
+                        catalog = allDealsAdmin.ifEmpty { filteredDeals },
+                        language = language,
+                        currentUser = currentUser
+                    )
+                },
+                onResetChat = { aiAssistantVm.resetChat(language) },
+                onDismiss = { showAiAssistantDialog = false }
             )
         }
         }

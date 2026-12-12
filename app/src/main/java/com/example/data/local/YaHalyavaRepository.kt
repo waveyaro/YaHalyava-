@@ -25,6 +25,8 @@ import com.example.data.model.SocialChannelEntity
 import com.example.data.model.SubmissionStatus
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
+import com.example.firebase.CloudBookmarkEntry
+import com.example.firebase.CloudBookmarksRepository
 import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.PortalContentItem
 import com.example.firebase.PortalContentType
@@ -554,6 +556,29 @@ class YaHalyavaRepository(
 
     suspend fun toggleBookmark(id: Long, currentBookmarked: Boolean) {
         dealDao.setBookmarked(id, !currentBookmarked)
+    }
+
+    suspend fun applyCloudBookmarks(
+        entries: List<CloudBookmarkEntry>,
+        removedKeys: Set<String>
+    ) {
+        val allDeals = dealDao.getAllDeals().first()
+        val cloudKeys = entries.map { it.bookmarkKey }.toSet()
+        val cloudTitles = entries.map { it.title.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+
+        allDeals.forEach { deal ->
+            val key = CloudBookmarksRepository.bookmarkKeyFor(deal)
+            val fallbackIdKey = "deal_${deal.id}"
+            val matchesCloud = key in cloudKeys ||
+                fallbackIdKey in cloudKeys ||
+                deal.title.trim().lowercase() in cloudTitles
+
+            if (matchesCloud && !deal.isBookmarked) {
+                dealDao.setBookmarked(deal.id, true)
+            } else if (!matchesCloud && deal.isBookmarked && (key in removedKeys || fallbackIdKey in removedKeys)) {
+                dealDao.setBookmarked(deal.id, false)
+            }
+        }
     }
 
     suspend fun incrementDealViews(id: Long) = dealDao.incrementViews(id)

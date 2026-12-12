@@ -112,6 +112,19 @@ service cloud.firestore {
               data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidCloudBookmark(data, pathUserId, pathBookmarkId) {
+      return data.userId is string && data.userId == pathUserId &&
+             data.bookmarkKey is string && data.bookmarkKey == pathBookmarkId &&
+             isValidId(data.bookmarkKey) &&
+             data.dealId is int && data.dealId >= 0 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 120)) &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 64)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     function isValidHunterArchetype(key) {
       return key is string && key in [
         'sparfuchs',
@@ -278,6 +291,41 @@ service cloud.firestore {
                          ]);
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(badgeId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(bookmarkId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().bookmarkKey == bookmarkId &&
+                         incoming().keys().hasAll([
+                           'userId', 'bookmarkKey', 'dealId', 'title', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'bookmarkKey', 'dealId', 'title',
+                           'brandName', 'promoCode', 'targetUrl',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudBookmark(incoming(), userId, bookmarkId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(bookmarkId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidCloudBookmark(incoming(), userId, bookmarkId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().bookmarkKey == existing().bookmarkKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dealId', 'title', 'brandName', 'promoCode', 'targetUrl', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
       }
     }
 
