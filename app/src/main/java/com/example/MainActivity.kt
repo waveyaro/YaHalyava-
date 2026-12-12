@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,9 +50,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -83,6 +86,7 @@ import com.example.firebase.FeedbackRepository
 import com.example.firebase.HunterBadgeProfile
 import com.example.firebase.HunterQuizRepository
 import com.example.firebase.PersonalizedAlert
+import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.SiteBroadcastAlert
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.authStateFlow
@@ -115,7 +119,10 @@ import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 
 object Routes {
@@ -234,6 +241,7 @@ fun YaHalyavaApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val appContext = context.applicationContext
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) {
         runCatching { safeCreateCredentialManager(context) }
@@ -364,6 +372,21 @@ fun YaHalyavaApp(
 
             LaunchedEffect(uid) {
                 vm.monitorRealtimeAlertsForNotifications(appContext)
+            }
+            LaunchedEffect(uid) {
+                runCatching { PortalCloudContentRepository(appContext) }
+                    .getOrNull()
+                    ?.observePublishedContent()
+                    ?.catch { error ->
+                        val rootError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (rootError == null && error is CancellationException) throw error
+                        Log.w("YaHalyavaApp", "Cloud OTA stream error", rootError ?: error)
+                    }
+                    ?.collect { items ->
+                        viewModel.applyCloudPortalContent(items)
+                    }
             }
             LaunchedEffect(uid, currentUser) {
                 vm.syncCurrentSubscription(currentUser)
@@ -1173,6 +1196,23 @@ fun YaHalyavaApp(
                                 gitHubSyncState = gitHubSyncState,
                                 onSyncGitHubNow = { viewModel.syncGitHubNow(manual = true) },
                                 onInstallGitHubUpdateNow = viewModel::installOrDownloadAvailableUpdate,
+                                onPublishCloudOta = viewModel::publishAllContentToCloudOta,
+                                onCopyPortalFeedJson = {
+                                    viewModel.exportPortalFeedJson { json ->
+                                        clipboard.setText(AnnotatedString(json))
+                                        viewModel.postStatusMessage(
+                                            PortalText.tr(
+                                                language,
+                                                uk = "portal-feed.json скопійовано! Вставте у GitHub, і додаток оновиться у всіх без APK.",
+                                                de = "portal-feed.json kopiert! Bei GitHub einfügen — Live-Update ohne APK.",
+                                                en = "portal-feed.json copied! Paste on GitHub to update all users with zero APK download.",
+                                                he = "portal-feed.json הועתק! הדביקו ב-GitHub לעדכון חי ללא הורדת APK.",
+                                                fr = "portal-feed.json copié ! Collez sur GitHub pour mettre à jour sans APK.",
+                                                ru = "portal-feed.json скопирован! Вставьте в GitHub — контент обновится у всех без скачивания APK."
+                                            )
+                                        )
+                                    }
+                                },
                                 adminFeedbackState = adminFeedbackState,
                                 onReviewFeedback = { feedbackId, status, adminNote ->
                                     feedbackVm?.reviewFeedbackAsAdmin(

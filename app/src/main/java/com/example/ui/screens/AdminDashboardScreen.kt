@@ -205,6 +205,8 @@ fun AdminDashboardScreen(
     gitHubSyncState: GitHubSyncUiState = GitHubSyncUiState(),
     onSyncGitHubNow: () -> Unit = {},
     onInstallGitHubUpdateNow: () -> Unit = {},
+    onPublishCloudOta: () -> Unit = {},
+    onCopyPortalFeedJson: () -> Unit = {},
     adminFeedbackState: CloudStreamState<List<FeedbackEntry>>? = null,
     onReviewFeedback: (String, FeedbackStatus, String) -> Unit = { _, _, _ -> },
     onDeleteFeedback: (String) -> Unit = {}
@@ -1050,7 +1052,9 @@ fun AdminDashboardScreen(
                                 syncState = gitHubSyncState,
                                 language = language,
                                 onSyncNow = onSyncGitHubNow,
-                                onInstallUpdateNow = onInstallGitHubUpdateNow
+                                onInstallUpdateNow = onInstallGitHubUpdateNow,
+                                onPublishCloudOta = onPublishCloudOta,
+                                onCopyPortalFeedJson = onCopyPortalFeedJson
                             )
                         }
 

@@ -20,6 +20,12 @@ interface MenuDao {
     @Query("SELECT * FROM menu_items WHERE id = :id LIMIT 1")
     fun observeMenuItemById(id: Long): Flow<MenuItemEntity?>
 
+    @Query("SELECT * FROM menu_items WHERE syncKey != '' AND syncKey = :syncKey LIMIT 1")
+    suspend fun findMenuItemBySyncKey(syncKey: String): MenuItemEntity?
+
+    @Query("SELECT * FROM menu_items WHERE syncKey LIKE :prefix")
+    suspend fun getMenuItemsBySyncPrefix(prefix: String): List<MenuItemEntity>
+
     @Query("SELECT COUNT(*) FROM menu_items")
     suspend fun getMenuCount(): Int
 

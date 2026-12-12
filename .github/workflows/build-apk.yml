@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - '**'
+    paths-ignore:
+      - 'portal-feed.json'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:

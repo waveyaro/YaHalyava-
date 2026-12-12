@@ -19,6 +19,9 @@ interface AdPlacementDao {
     @Query("SELECT * FROM ad_placements WHERE syncKey != '' AND syncKey = :syncKey LIMIT 1")
     suspend fun findAdBySyncKey(syncKey: String): AdPlacementEntity?
 
+    @Query("SELECT * FROM ad_placements WHERE syncKey LIKE :prefix")
+    suspend fun getAdsBySyncPrefix(prefix: String): List<AdPlacementEntity>
+
     @Query("SELECT COUNT(*) FROM ad_placements")
     suspend fun getCount(): Int
 

@@ -28,6 +28,9 @@ interface DealDao {
     @Query("SELECT * FROM deals WHERE syncKey != '' AND syncKey = :syncKey LIMIT 1")
     suspend fun findDealBySyncKey(syncKey: String): DealEntity?
 
+    @Query("SELECT * FROM deals WHERE syncKey LIKE :prefix")
+    suspend fun getDealsBySyncPrefix(prefix: String): List<DealEntity>
+
     @Query("SELECT COUNT(*) FROM deals")
     suspend fun getCount(): Int
 

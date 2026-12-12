@@ -16,11 +16,20 @@ import com.example.data.model.DealBadge
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
+import com.example.data.model.MenuActionType
+import com.example.data.model.MenuIconKey
+import com.example.data.model.MenuItemEntity
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class GitHubAnnouncement(
     val id: String,
@@ -36,7 +45,8 @@ data class GitHubFeedPayload(
     val announcement: GitHubAnnouncement?,
     val deals: List<DealEntity>,
     val ads: List<AdPlacementEntity>,
-    val giveaways: List<GiveawayEntity>
+    val giveaways: List<GiveawayEntity>,
+    val menuItems: List<MenuItemEntity> = emptyList()
 )
 
 data class GitHubReleaseInfo(
@@ -70,6 +80,10 @@ data class GitHubSyncUiState(
     val syncedDealsCount: Int = 0,
     val syncedAdsCount: Int = 0,
     val syncedGiveawaysCount: Int = 0,
+    val syncedMenuItemsCount: Int = 0,
+    val cloudSyncedCount: Int = 0,
+    val lastCloudSyncMillis: Long = 0L,
+    val isPublishingCloudOta: Boolean = false,
     val liveAnnouncement: GitHubAnnouncement? = null,
     val availableUpdate: GitHubReleaseInfo? = null,
     val apkDownloadStatus: ApkDownloadStatus = ApkDownloadStatus.IDLE,
@@ -181,6 +195,7 @@ object GitHubAutoSyncManager {
         val dealsList = parseDeals(root.optObjectList("deals"))
         val adsList = parseAds(root.optObjectList("ads"))
         val giveawaysList = parseGiveaways(root.optObjectList("giveaways"))
+        val menuItemsList = parseMenuItems(root.optObjectList("menuItems"))
 
         return GitHubFeedPayload(
             feedVersion = feedVersion,
@@ -188,7 +203,8 @@ object GitHubAutoSyncManager {
             announcement = announcement,
             deals = dealsList,
             ads = adsList,
-            giveaways = giveawaysList
+            giveaways = giveawaysList,
+            menuItems = menuItemsList
         )
     }
 
@@ -280,6 +296,163 @@ object GitHubAutoSyncManager {
             )
         }
         return result
+    }
+
+    private fun parseMenuItems(items: List<Map<String, Any?>>): List<MenuItemEntity> {
+        val result = ArrayList<MenuItemEntity>(items.size)
+        for (obj in items) {
+            val syncKey = obj.optString("syncKey", "").trim()
+            val title = obj.optString("title", "").trim()
+            if (syncKey.isBlank() || title.isBlank()) continue
+
+            val iconKey = MenuIconKey.fromName(obj.optString("iconKey", MenuIconKey.STAR.name)).name
+            val actionType = MenuActionType.fromName(obj.optString("actionType", MenuActionType.INFO_PAGE.name)).name
+
+            result += MenuItemEntity(
+                syncKey = syncKey,
+                parentId = null,
+                title = title,
+                subtitle = obj.optString("subtitle", "").trim(),
+                iconKey = iconKey,
+                customIconUri = obj.optString("customIconUri", "").trim(),
+                actionType = actionType,
+                actionValue = obj.optString("actionValue", "").trim(),
+                imageUri = obj.optString("imageUri", "").trim(),
+                bodyText = obj.optString("bodyText", "").trim(),
+                ctaLabel = obj.optString("ctaLabel", "").trim(),
+                sortOrder = obj.optInt("sortOrder", 100),
+                isVisible = obj.optBoolean("isVisible", true),
+                isPublished = obj.optBoolean("isPublished", true)
+            )
+        }
+        return result
+    }
+
+    fun buildPortalFeedJson(
+        feedVersion: Int,
+        deals: List<DealEntity>,
+        ads: List<AdPlacementEntity>,
+        giveaways: List<GiveawayEntity>,
+        menuItems: List<MenuItemEntity>,
+        announcement: GitHubAnnouncement? = null
+    ): String {
+        val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val root = JSONObject().apply {
+            put("feedVersion", feedVersion.coerceAtLeast(1))
+            put("updatedAt", isoFormatter.format(Date()))
+            put(
+                "announcement",
+                JSONObject().apply {
+                    put("id", announcement?.id ?: "ota_live_$feedVersion")
+                    put("title", announcement?.title ?: "🚀 YaHalyava — живі оновлення")
+                    put(
+                        "message",
+                        announcement?.message
+                            ?: "Нові публікації, акції та матеріали доставляються автоматично без оновлення APK."
+                    )
+                    put("targetUrl", announcement?.targetUrl ?: "https://yarprint.pp.ua/?lang=uk")
+                    put("isActive", announcement?.isActive ?: false)
+                }
+            )
+            put(
+                "deals",
+                JSONArray().apply {
+                    deals.filter { it.isPublished && it.title.isNotBlank() }.forEach { deal ->
+                        put(
+                            JSONObject().apply {
+                                put("syncKey", deal.syncKey.ifBlank { "gh_deal_${deal.id}" })
+                                put("title", deal.title)
+                                put("summary", deal.summary)
+                                put("description", deal.description)
+                                put("category", deal.category)
+                                put("badge", deal.badge)
+                                put("brandName", deal.brandName)
+                                put("promoCode", deal.promoCode)
+                                put("targetUrl", deal.targetUrl)
+                                put("imageUri", deal.imageUri)
+                                put("expiresAtLabel", deal.expiresAtLabel)
+                                put("isFeatured", deal.isFeatured)
+                                put("isPublished", deal.isPublished)
+                                put("createdAt", deal.createdAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "ads",
+                JSONArray().apply {
+                    ads.filter { it.isActive && it.title.isNotBlank() }.forEach { ad ->
+                        put(
+                            JSONObject().apply {
+                                put("syncKey", ad.syncKey.ifBlank { "gh_ad_${ad.id}" })
+                                put("title", ad.title)
+                                put("adType", ad.adType)
+                                put("slot", ad.slot)
+                                put("imageUri", ad.imageUri)
+                                put("targetUrl", ad.targetUrl)
+                                put("textHeadline", ad.textHeadline)
+                                put("textBody", ad.textBody)
+                                put("textCtaLabel", ad.textCtaLabel)
+                                put("textAccentColor", ad.textAccentColor)
+                                put("heightDp", ad.heightDp)
+                                put("isActive", ad.isActive)
+                                put("durationValue", ad.durationValue)
+                                put("durationUnit", ad.durationUnit)
+                                ad.expiresAtMillis?.let { put("expiresAtMillis", it) }
+                                put("createdAt", ad.createdAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "giveaways",
+                JSONArray().apply {
+                    giveaways.filter { it.isActive && it.title.isNotBlank() }.forEach { gw ->
+                        put(
+                            JSONObject().apply {
+                                put("syncKey", gw.syncKey.ifBlank { "gh_gw_${gw.id}" })
+                                put("title", gw.title)
+                                put("prizeDescription", gw.prizeDescription)
+                                put("emoji", gw.emoji)
+                                put("drawDateLabel", gw.drawDateLabel)
+                                put("minPointsRequired", gw.minPointsRequired)
+                                put("isActive", gw.isActive)
+                                put("createdAt", gw.createdAt)
+                            }
+                        )
+                    }
+                }
+            )
+            put(
+                "menuItems",
+                JSONArray().apply {
+                    menuItems.filter { it.isPublished && it.isVisible && it.title.isNotBlank() }.forEach { menu ->
+                        put(
+                            JSONObject().apply {
+                                put("syncKey", menu.syncKey.ifBlank { "gh_menu_${menu.id}" })
+                                put("title", menu.title)
+                                put("subtitle", menu.subtitle)
+                                put("iconKey", menu.iconKey)
+                                put("customIconUri", menu.customIconUri)
+                                put("actionType", menu.actionType)
+                                put("actionValue", menu.actionValue)
+                                put("imageUri", menu.imageUri)
+                                put("bodyText", menu.bodyText)
+                                put("ctaLabel", menu.ctaLabel)
+                                put("sortOrder", menu.sortOrder)
+                                put("isVisible", menu.isVisible)
+                                put("isPublished", menu.isPublished)
+                            }
+                        )
+                    }
+                }
+            )
+        }
+        return root.toString(2)
     }
 
     fun parseReleaseManifestJson(rawJson: String): GitHubReleaseInfo {

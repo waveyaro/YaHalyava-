@@ -80,6 +80,9 @@ interface UserCommunityDao {
     @Query("SELECT * FROM giveaways WHERE syncKey != '' AND syncKey = :syncKey LIMIT 1")
     suspend fun findGiveawayBySyncKey(syncKey: String): GiveawayEntity?
 
+    @Query("SELECT * FROM giveaways WHERE syncKey LIKE :prefix")
+    suspend fun getGiveawaysBySyncPrefix(prefix: String): List<GiveawayEntity>
+
     @Query("SELECT COUNT(*) FROM giveaways")
     suspend fun getGiveawayCount(): Int
 

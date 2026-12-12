@@ -12,16 +12,22 @@ import com.example.data.model.AdvertiserEntity
 import com.example.data.model.AuthProviderType
 import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealBadge
+import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
 import com.example.data.model.HolidayEntity
+import com.example.data.model.MenuActionType
+import com.example.data.model.MenuIconKey
 import com.example.data.model.MenuItemEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
 import com.example.data.model.SubmissionStatus
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
+import com.example.firebase.PortalCloudContentRepository
+import com.example.firebase.PortalContentItem
+import com.example.firebase.PortalContentType
 import java.security.SecureRandom
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -208,7 +214,8 @@ class YaHalyavaRepository(
     data class GitHubMergeStats(
         val dealsUpserted: Int,
         val adsUpserted: Int,
-        val giveawaysUpserted: Int
+        val giveawaysUpserted: Int,
+        val menuItemsUpserted: Int = 0
     )
 
     suspend fun syncFromGitHubFeed(payload: GitHubFeedPayload): GitHubMergeStats {
@@ -269,10 +276,268 @@ class YaHalyavaRepository(
             giveawaysCount++
         }
 
+        var menuCount = 0
+        payload.menuItems.forEach { incoming ->
+            if (incoming.syncKey.isBlank()) return@forEach
+            val existing = menuDao.findMenuItemBySyncKey(incoming.syncKey)
+            if (existing == null) {
+                menuDao.insertMenuItem(incoming)
+            } else {
+                menuDao.updateMenuItem(
+                    incoming.copy(
+                        id = existing.id,
+                        parentId = existing.parentId
+                    )
+                )
+            }
+            menuCount++
+        }
+
         return GitHubMergeStats(
             dealsUpserted = dealsCount,
             adsUpserted = adsCount,
-            giveawaysUpserted = giveawaysCount
+            giveawaysUpserted = giveawaysCount,
+            menuItemsUpserted = menuCount
+        )
+    }
+
+    data class CloudContentSyncStats(
+        val dealsSynced: Int,
+        val adsSynced: Int,
+        val giveawaysSynced: Int,
+        val menuItemsSynced: Int,
+        val unpublishedCount: Int
+    ) {
+        val totalSynced: Int
+            get() = dealsSynced + adsSynced + giveawaysSynced + menuItemsSynced
+    }
+
+    suspend fun assignCloudSyncKeysIfNeeded(
+        deals: List<DealEntity>,
+        ads: List<AdPlacementEntity>,
+        giveaways: List<GiveawayEntity>,
+        menuItems: List<MenuItemEntity>
+    ) {
+        deals.forEach { deal ->
+            if (deal.syncKey.isBlank() && deal.id > 0L) {
+                val key = PortalCloudContentRepository.sanitizeSyncKey(
+                    raw = "",
+                    fallback = "cloud_deal_${deal.id}"
+                )
+                dealDao.updateDeal(deal.copy(syncKey = key))
+            }
+        }
+        ads.forEach { ad ->
+            if (ad.syncKey.isBlank() && ad.id > 0L) {
+                val key = PortalCloudContentRepository.sanitizeSyncKey(
+                    raw = "",
+                    fallback = "cloud_ad_${ad.id}"
+                )
+                adPlacementDao.updateAd(ad.copy(syncKey = key))
+            }
+        }
+        giveaways.forEach { gw ->
+            if (gw.syncKey.isBlank() && gw.id > 0L) {
+                val key = PortalCloudContentRepository.sanitizeSyncKey(
+                    raw = "",
+                    fallback = "cloud_gw_${gw.id}"
+                )
+                userCommunityDao.updateGiveaway(gw.copy(syncKey = key))
+            }
+        }
+        menuItems.forEach { menu ->
+            if (menu.syncKey.isBlank() && menu.id > 0L &&
+                (menu.hasRichContent() ||
+                    menu.actionType == MenuActionType.EXTERNAL_URL.name ||
+                    menu.actionType == MenuActionType.INFO_PAGE.name)
+            ) {
+                val key = PortalCloudContentRepository.sanitizeSyncKey(
+                    raw = "",
+                    fallback = "cloud_menu_${menu.id}"
+                )
+                menuDao.updateMenuItem(menu.copy(syncKey = key))
+            }
+        }
+    }
+
+    suspend fun syncFromCloudPortalContent(items: List<PortalContentItem>): CloudContentSyncStats {
+        var dealsSynced = 0
+        var adsSynced = 0
+        var giveawaysSynced = 0
+        var menuSynced = 0
+        var unpublishedCount = 0
+
+        val activeDealKeys = HashSet<String>()
+        val activeAdKeys = HashSet<String>()
+        val activeGiveawayKeys = HashSet<String>()
+        val activeMenuKeys = HashSet<String>()
+
+        items.forEach { item ->
+            val key = item.syncKey.ifBlank { item.id }.trim()
+            if (key.isBlank() || item.title.isBlank()) return@forEach
+
+            when (PortalContentType.fromWire(item.itemType)) {
+                PortalContentType.DEAL -> {
+                    activeDealKeys.add(key)
+                    val existing = dealDao.findDealBySyncKey(key)
+                    val category = DealCategory.fromName(item.category.ifBlank { DealCategory.GRATISPROBEN.name }).name
+                    val badge = DealBadge.entries.firstOrNull {
+                        it.name.equals(item.badge, ignoreCase = true)
+                    }?.name ?: DealBadge.NEU.name
+                    val mapped = DealEntity(
+                        id = existing?.id ?: 0L,
+                        title = item.title,
+                        summary = item.summary,
+                        description = item.body.ifBlank { item.summary },
+                        category = category,
+                        badge = badge,
+                        brandName = item.brandName.ifBlank { "YaHalyava" },
+                        promoCode = item.promoCode,
+                        targetUrl = item.targetUrl,
+                        imageUri = item.imageUri.ifBlank { existing?.imageUri ?: "drawable:img_deal_samples" },
+                        expiresAtLabel = item.expiresAtLabel,
+                        isFeatured = item.featured,
+                        isPublished = item.published,
+                        isBookmarked = existing?.isBookmarked ?: false,
+                        viewsCount = existing?.viewsCount ?: 0,
+                        createdAt = existing?.createdAt ?: (item.createdAt?.toDate()?.time ?: System.currentTimeMillis()),
+                        syncKey = key
+                    )
+                    if (existing == null) {
+                        dealDao.insertDeal(mapped)
+                    } else {
+                        dealDao.updateDeal(mapped)
+                    }
+                    dealsSynced++
+                }
+
+                PortalContentType.AD -> {
+                    activeAdKeys.add(key)
+                    val existing = adPlacementDao.findAdBySyncKey(key)
+                    val adType = AdType.fromName(item.adType.ifBlank { AdType.TEXT_AD.name }).name
+                    val slot = com.example.data.model.AdPlacementSlot
+                        .fromName(item.slot.ifBlank { com.example.data.model.AdPlacementSlot.FEED_INLINE.name }).name
+                    val mapped = AdPlacementEntity(
+                        id = existing?.id ?: 0L,
+                        title = item.title,
+                        adType = adType,
+                        slot = slot,
+                        imageUri = item.imageUri.ifBlank { existing?.imageUri ?: "" },
+                        targetUrl = item.targetUrl,
+                        htmlCode = existing?.htmlCode ?: "",
+                        textHeadline = item.summary.ifBlank { item.title },
+                        textBody = item.body,
+                        textCtaLabel = item.ctaLabel.ifBlank { "Детальніше →" },
+                        textAccentColor = item.accentColor.ifBlank { "CORAL" },
+                        heightDp = item.heightDp.coerceIn(72, 260),
+                        isActive = item.published,
+                        durationValue = existing?.durationValue ?: 0,
+                        durationUnit = existing?.durationUnit ?: AdDurationUnit.UNLIMITED.name,
+                        expiresAtMillis = existing?.expiresAtMillis,
+                        clicksCount = existing?.clicksCount ?: 0,
+                        createdAt = existing?.createdAt ?: (item.createdAt?.toDate()?.time ?: System.currentTimeMillis()),
+                        syncKey = key
+                    )
+                    if (existing == null) {
+                        adPlacementDao.insertAd(mapped)
+                    } else {
+                        adPlacementDao.updateAd(mapped)
+                    }
+                    adsSynced++
+                }
+
+                PortalContentType.GIVEAWAY -> {
+                    activeGiveawayKeys.add(key)
+                    val existing = userCommunityDao.findGiveawayBySyncKey(key)
+                    val mapped = GiveawayEntity(
+                        id = existing?.id ?: 0L,
+                        title = item.title,
+                        prizeDescription = item.body.ifBlank { item.summary },
+                        emoji = item.emoji.ifBlank { "🎁" },
+                        drawDateLabel = item.expiresAtLabel,
+                        minPointsRequired = item.minPointsRequired.coerceAtLeast(0),
+                        isActive = item.published,
+                        winnerUserId = existing?.winnerUserId,
+                        winnerName = existing?.winnerName ?: "",
+                        winnerContactSummary = existing?.winnerContactSummary ?: "",
+                        createdAt = existing?.createdAt ?: (item.createdAt?.toDate()?.time ?: System.currentTimeMillis()),
+                        syncKey = key
+                    )
+                    if (existing == null) {
+                        userCommunityDao.insertGiveaway(mapped)
+                    } else {
+                        userCommunityDao.updateGiveaway(mapped)
+                    }
+                    giveawaysSynced++
+                }
+
+                PortalContentType.MENU_INFO -> {
+                    activeMenuKeys.add(key)
+                    val existing = menuDao.findMenuItemBySyncKey(key)
+                    val iconKey = MenuIconKey.fromName(item.category.ifBlank { MenuIconKey.AUTO_AWESOME.name }).name
+                    val actionType = MenuActionType.fromName(item.badge.ifBlank { MenuActionType.INFO_PAGE.name }).name
+                    val sortOrder = item.emoji.toIntOrNull() ?: existing?.sortOrder ?: 100
+                    val mapped = MenuItemEntity(
+                        id = existing?.id ?: 0L,
+                        parentId = existing?.parentId,
+                        title = item.title,
+                        subtitle = item.summary,
+                        iconKey = iconKey,
+                        customIconUri = existing?.customIconUri ?: "",
+                        actionType = actionType,
+                        actionValue = item.targetUrl,
+                        imageUri = item.imageUri.ifBlank { existing?.imageUri ?: "" },
+                        bodyText = item.body,
+                        ctaLabel = item.ctaLabel,
+                        sortOrder = sortOrder,
+                        isVisible = item.published,
+                        isPublished = item.published,
+                        syncKey = key
+                    )
+                    if (existing == null) {
+                        menuDao.insertMenuItem(mapped)
+                    } else {
+                        menuDao.updateMenuItem(mapped)
+                    }
+                    menuSynced++
+                }
+
+                PortalContentType.ANNOUNCEMENT -> Unit
+            }
+        }
+
+        // Unpublish any cloud-originated records that were removed or unpublished in Firestore
+        dealDao.getDealsBySyncPrefix("cloud_%").forEach { existing ->
+            if (existing.isPublished && existing.syncKey !in activeDealKeys) {
+                dealDao.updateDeal(existing.copy(isPublished = false))
+                unpublishedCount++
+            }
+        }
+        adPlacementDao.getAdsBySyncPrefix("cloud_%").forEach { existing ->
+            if (existing.isActive && existing.syncKey !in activeAdKeys) {
+                adPlacementDao.updateAd(existing.copy(isActive = false))
+                unpublishedCount++
+            }
+        }
+        userCommunityDao.getGiveawaysBySyncPrefix("cloud_%").forEach { existing ->
+            if (existing.isActive && existing.syncKey !in activeGiveawayKeys) {
+                userCommunityDao.updateGiveaway(existing.copy(isActive = false))
+                unpublishedCount++
+            }
+        }
+        menuDao.getMenuItemsBySyncPrefix("cloud_%").forEach { existing ->
+            if ((existing.isPublished || existing.isVisible) && existing.syncKey !in activeMenuKeys) {
+                menuDao.updateMenuItem(existing.copy(isPublished = false, isVisible = false))
+                unpublishedCount++
+            }
+        }
+
+        return CloudContentSyncStats(
+            dealsSynced = dealsSynced,
+            adsSynced = adsSynced,
+            giveawaysSynced = giveawaysSynced,
+            menuItemsSynced = menuSynced,
+            unpublishedCount = unpublishedCount
         )
     }
 

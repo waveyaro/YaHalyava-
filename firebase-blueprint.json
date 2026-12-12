@@ -337,6 +337,61 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PortalContentItem": {
+      "title": "PortalContentItem",
+      "description": "Live OTA portal publication, ad, giveaway, menu info material, or announcement pushed by admin to all devices without requiring APK re-downloads.",
+      "type": "object",
+      "properties": {
+        "syncKey": { "type": "string", "description": "Deterministic sync identifier matching document ID." },
+        "itemType": {
+          "type": "string",
+          "enum": ["DEAL", "AD", "GIVEAWAY", "MENU_INFO", "ANNOUNCEMENT"],
+          "description": "Kind of live OTA portal item."
+        },
+        "authorUid": { "type": "string", "description": "Authenticated admin Firebase UID." },
+        "title": { "type": "string", "description": "Item headline." },
+        "summary": { "type": "string", "description": "Short teaser or subtitle." },
+        "body": { "type": "string", "description": "Full material description or message." },
+        "published": { "type": "boolean", "description": "Whether the item is live on user devices." },
+        "featured": { "type": "boolean", "description": "Whether the deal is highlighted as featured." },
+        "category": { "type": "string", "description": "Optional deal category or menu action type." },
+        "badge": { "type": "string", "description": "Optional badge label." },
+        "brandName": { "type": "string", "description": "Optional branded publisher label." },
+        "promoCode": { "type": "string", "description": "Optional promo code." },
+        "targetUrl": { "type": "string", "description": "Optional destination URL." },
+        "imageUri": { "type": "string", "description": "Optional image URL or bundled drawable key." },
+        "expiresAtLabel": { "type": "string", "description": "Optional expiry or status label." },
+        "slot": { "type": "string", "description": "Optional ad placement slot." },
+        "adType": { "type": "string", "description": "Optional ad rendering type." },
+        "ctaLabel": { "type": "string", "description": "Optional call-to-action button label." },
+        "accentColor": { "type": "string", "description": "Optional ad accent preset." },
+        "emoji": { "type": "string", "description": "Optional giveaway or menu emoji." },
+        "minPointsRequired": { "type": "integer", "description": "Optional giveaway entry threshold." },
+        "heightDp": { "type": "integer", "description": "Optional ad banner height." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "syncKey",
+        "itemType",
+        "authorUid",
+        "title",
+        "summary",
+        "body",
+        "published",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -359,6 +414,10 @@
     "/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/FeedbackEntry" },
       "description": "Registered user issue reports and feature suggestions for administrator review."
+    },
+    "/portal_content/{itemId}": {
+      "schema": { "$ref": "#/entities/PortalContentItem" },
+      "description": "Live OTA publications, ads, giveaways, info pages, and announcements synced in real time across user devices."
     }
   }
 }

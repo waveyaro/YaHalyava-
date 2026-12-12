@@ -98,7 +98,8 @@ data class MenuItemEntity(
     val ctaLabel: String = "",
     val sortOrder: Int = 0,
     val isVisible: Boolean = true,
-    val isPublished: Boolean = true
+    val isPublished: Boolean = true,
+    val syncKey: String = ""
 ) {
     fun hasRichContent(): Boolean =
         imageUri.isNotBlank() ||

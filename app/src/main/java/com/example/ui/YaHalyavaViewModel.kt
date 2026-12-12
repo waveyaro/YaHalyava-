@@ -37,6 +37,9 @@ import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import com.example.data.model.resolveActiveHolidayState
 import com.example.data.model.resolveEffectiveHoliday
+import com.example.firebase.PortalCloudContentRepository
+import com.example.firebase.PortalContentItem
+import com.example.firebase.PortalContentType
 import com.example.firebase.SocialAuthProfile
 import com.example.ui.components.resolveModerationErrorMessage
 import java.util.Calendar
@@ -331,10 +334,10 @@ class YaHalyavaViewModel(
             syncGitHubInternal(manual = false)
         }
 
-        // Background auto-sync (GitHub + Promoter.in.ua -> YaHalyava) every 10 minutes while app is active
+        // Background zero-APK auto-sync (GitHub + Promoter.in.ua -> YaHalyava) every 5 minutes while app is active
         viewModelScope.launch {
             while (true) {
-                delay(10 * 60_000L)
+                delay(5 * 60_000L)
                 launch { syncPromoterInUaInternal(manual = false) }
                 syncGitHubInternal(manual = false)
             }
@@ -595,6 +598,7 @@ class YaHalyavaViewModel(
             var dealsCount = _gitHubSyncState.value.syncedDealsCount
             var adsCount = _gitHubSyncState.value.syncedAdsCount
             var giveawaysCount = _gitHubSyncState.value.syncedGiveawaysCount
+            var menuItemsCount = _gitHubSyncState.value.syncedMenuItemsCount
             var feedVersion = _gitHubSyncState.value.lastFeedVersion
             var activeAnnouncement = _gitHubSyncState.value.liveAnnouncement
 
@@ -604,6 +608,7 @@ class YaHalyavaViewModel(
                 dealsCount = stats.dealsUpserted
                 adsCount = stats.adsUpserted
                 giveawaysCount = stats.giveawaysUpserted
+                menuItemsCount = stats.menuItemsUpserted
                 feedVersion = feed.feedVersion
                 adminPrefs.saveGitHubSyncMetadata(feed.feedVersion, now)
 
@@ -612,7 +617,7 @@ class YaHalyavaViewModel(
                 activeAnnouncement = if (ann != null && ann.isActive && ann.id != dismissedAnnId) {
                     ann
                 } else {
-                    null
+                    activeAnnouncement
                 }
             }
 
@@ -641,6 +646,7 @@ class YaHalyavaViewModel(
                 syncedDealsCount = dealsCount,
                 syncedAdsCount = adsCount,
                 syncedGiveawaysCount = giveawaysCount,
+                syncedMenuItemsCount = menuItemsCount,
                 liveAnnouncement = activeAnnouncement,
                 availableUpdate = updateAvailable,
                 lastError = syncError
@@ -655,12 +661,12 @@ class YaHalyavaViewModel(
                     postStatusMessage(
                         PortalText.tr(
                             language.value,
-                            uk = "Синхронізовано з GitHub (v$feedVersion): $dealsCount акцій, $adsCount банерів",
-                            de = "Mit GitHub synchronisiert (v$feedVersion): $dealsCount Deals",
-                            en = "Synced with GitHub (v$feedVersion): $dealsCount deals, $adsCount ads",
-                            he = "סונכרן מ-GitHub (v$feedVersion): $dealsCount מבצעים",
-                            fr = "Synchronisé avec GitHub (v$feedVersion) : $dealsCount offres",
-                            ru = "Синхронизировано с GitHub (v$feedVersion): $dealsCount акций, $adsCount баннеров"
+                            uk = "Синхронізовано з GitHub (v$feedVersion): $dealsCount акцій, $adsCount банерів, $menuItemsCount матеріалів",
+                            de = "Mit GitHub synchronisiert (v$feedVersion): $dealsCount Deals, $menuItemsCount Infos",
+                            en = "Synced with GitHub (v$feedVersion): $dealsCount deals, $adsCount ads, $menuItemsCount materials",
+                            he = "סונכרן מ-GitHub (v$feedVersion): $dealsCount מבצעים, $menuItemsCount תכנים",
+                            fr = "Synchronisé avec GitHub (v$feedVersion) : $dealsCount offres, $menuItemsCount infos",
+                            ru = "Синхронизировано с GitHub (v$feedVersion): $dealsCount акций, $adsCount баннеров, $menuItemsCount материалов"
                         )
                     )
                 } else {
@@ -687,6 +693,147 @@ class YaHalyavaViewModel(
         }
     }
 
+    fun applyCloudPortalContent(items: List<PortalContentItem>) {
+        viewModelScope.launch {
+            val stats = repository.syncFromCloudPortalContent(items)
+            val dismissedAnnId = adminPrefs.dismissedAnnouncementId.first()
+            val cloudAnnouncementItem = items.firstOrNull {
+                PortalContentType.fromWire(it.itemType) == PortalContentType.ANNOUNCEMENT && it.published
+            }
+            val cloudAnnouncement = cloudAnnouncementItem?.let { ann ->
+                val annId = ann.syncKey.ifBlank { ann.id }
+                if (annId.isNotBlank() && annId != dismissedAnnId) {
+                    com.example.data.local.GitHubAnnouncement(
+                        id = annId,
+                        title = ann.title,
+                        message = ann.body.ifBlank { ann.summary },
+                        targetUrl = ann.targetUrl,
+                        isActive = true
+                    )
+                } else {
+                    null
+                }
+            }
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                cloudSyncedCount = stats.totalSynced,
+                lastCloudSyncMillis = System.currentTimeMillis(),
+                liveAnnouncement = cloudAnnouncement ?: _gitHubSyncState.value.liveAnnouncement
+            )
+        }
+    }
+
+    fun publishAllContentToCloudOta() {
+        if (_gitHubSyncState.value.isPublishingCloudOta) return
+        viewModelScope.launch {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(isPublishingCloudOta = true)
+            try {
+                val repo = runCatching { PortalCloudContentRepository(adminPrefs.appContext) }.getOrNull()
+                if (repo == null) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Firebase ще не ініціалізований для хмарного оновлення.",
+                            de = "Firebase ist noch nicht initialisiert.",
+                            en = "Firebase is not initialized yet.",
+                            he = "Firebase טרם אותחל.",
+                            fr = "Firebase n'est pas encore initialisé.",
+                            ru = "Firebase ещё не инициализирован для облачного обновления."
+                        )
+                    )
+                    return@launch
+                }
+
+                repository.assignCloudSyncKeysIfNeeded(
+                    deals = repository.allDeals.first(),
+                    ads = repository.allAds.first(),
+                    giveaways = repository.allGiveaways.first(),
+                    menuItems = repository.allMenuItems.first()
+                )
+                val deals = repository.allDeals.first()
+                val ads = repository.allAds.first()
+                val giveaways = repository.allGiveaways.first()
+                val menuItems = repository.allMenuItems.first()
+
+                repo.publishPortalBundle(
+                    deals = deals,
+                    ads = ads,
+                    giveaways = giveaways,
+                    menuItems = menuItems
+                ).onSuccess { summary ->
+                    _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                        cloudSyncedCount = summary.totalPublished,
+                        lastCloudSyncMillis = System.currentTimeMillis()
+                    )
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Хмарне оновлення без APK доставлено: ${summary.dealsPublished} акцій, ${summary.adsPublished} банерів, ${summary.giveawaysPublished} розіграшів, ${summary.menuItemsPublished} матеріалів ☁️",
+                            de = "Live-Update ohne APK veröffentlicht (${summary.totalPublished} Elemente) ☁️",
+                            en = "Zero-APK Cloud OTA published: ${summary.dealsPublished} deals, ${summary.adsPublished} ads, ${summary.giveawaysPublished} giveaways, ${summary.menuItemsPublished} materials ☁️",
+                            he = "עדכון ענן ללא APK פורסם (${summary.totalPublished} פריטים) ☁️",
+                            fr = "Mise à jour cloud sans APK publiée (${summary.totalPublished} éléments) ☁️",
+                            ru = "Обновление без скачивания APK опубликовано: ${summary.dealsPublished} акций, ${summary.adsPublished} баннеров, ${summary.giveawaysPublished} розыгрышей, ${summary.menuItemsPublished} материалов ☁️"
+                        )
+                    )
+                }.onFailure { err ->
+                    val msg = when (err.message) {
+                        "GOOGLE_SIGN_IN_REQUIRED" -> PortalText.tr(
+                            language.value,
+                            uk = "Спочатку увійдіть через Google нижче (акаунт адміністратора), щоб публікувати оновлення в хмару.",
+                            de = "Bitte melden Sie sich zuerst unten mit dem Admin-Google-Konto an.",
+                            en = "Sign in with your Admin Google account below first to publish Cloud OTA updates.",
+                            he = "התחברו קודם עם חשבון Google של המנהל כדי לפרסם עדכונים לענן.",
+                            fr = "Connectez-vous d'abord avec le compte Google Admin ci-dessous.",
+                            ru = "Сначала войдите через Google ниже (аккаунт администратора waveyaro@gmail.com), чтобы публиковать обновления в облако."
+                        )
+                        "ADMIN_CLOUD_PERMISSION_DENIED" -> PortalText.tr(
+                            language.value,
+                            uk = "Публікувати хмарні оновлення може лише підтверджений адмін-акаунт Google (waveyaro@gmail.com).",
+                            de = "Nur der verifizierte Admin-Google-Account (waveyaro@gmail.com) darf Cloud-Updates veröffentlichen.",
+                            en = "Only the verified Admin Google account (waveyaro@gmail.com) can publish Cloud OTA updates.",
+                            he = "רק חשבון המנהל המאומת (waveyaro@gmail.com) רשאי לפרסם עדכוני ענן.",
+                            fr = "Seul le compte Google Admin vérifié (waveyaro@gmail.com) peut publier des mises à jour.",
+                            ru = "Публиковать облачные обновления может только подтверждённый Google-аккаунт админа (waveyaro@gmail.com)."
+                        )
+                        else -> PortalText.tr(
+                            language.value,
+                            uk = "Помилка хмарної публікації: ${err.localizedMessage ?: "невідома"}",
+                            de = "Cloud-Publish-Fehler: ${err.localizedMessage ?: "unbekannt"}",
+                            en = "Cloud OTA publish failed: ${err.localizedMessage ?: "unknown"}",
+                            he = "שגיאה בפרסום לענן: ${err.localizedMessage ?: "לא ידוע"}",
+                            fr = "Échec de publication cloud : ${err.localizedMessage ?: "inconnue"}",
+                            ru = "Ошибка облачной публикации: ${err.localizedMessage ?: "неизвестно"}"
+                        )
+                    }
+                    postStatusMessage(msg)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } finally {
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(isPublishingCloudOta = false)
+            }
+        }
+    }
+
+    fun exportPortalFeedJson(onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            val deals = repository.allDeals.first()
+            val ads = repository.allAds.first()
+            val giveaways = repository.allGiveaways.first()
+            val menuItems = repository.allMenuItems.first()
+            val nextVersion = (_gitHubSyncState.value.lastFeedVersion + 1).coerceAtLeast(2)
+            val json = GitHubAutoSyncManager.buildPortalFeedJson(
+                feedVersion = nextVersion,
+                deals = deals,
+                ads = ads,
+                giveaways = giveaways,
+                menuItems = menuItems,
+                announcement = _gitHubSyncState.value.liveAnnouncement
+            )
+            onReady(json)
+        }
+    }
+
     fun installOrDownloadAvailableUpdate() {
         val release = _gitHubSyncState.value.availableUpdate ?: return
         val appContext = adminPrefs.appContext
@@ -705,9 +852,14 @@ class YaHalyavaViewModel(
 
     fun onAppResumed() {
         viewModelScope.launch {
+            val now = System.currentTimeMillis()
             val lastPromoterSync = adminPrefs.lastPromoterSyncMillis.first()
-            if (System.currentTimeMillis() - lastPromoterSync >= 10 * 60_000L) {
-                syncPromoterInUaInternal(manual = false)
+            if (now - lastPromoterSync >= 5 * 60_000L) {
+                launch { syncPromoterInUaInternal(manual = false) }
+            }
+            val lastFeedSync = _gitHubSyncState.value.lastSyncMillis
+            if (now - lastFeedSync >= 90_000L) {
+                syncGitHubInternal(manual = false)
             }
         }
         val release = _gitHubSyncState.value.availableUpdate ?: return

@@ -17,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Refresh
@@ -363,12 +365,19 @@ fun AdminGitHubAutoSyncCard(
     language: PortalLanguage,
     onSyncNow: () -> Unit,
     onInstallUpdateNow: () -> Unit = {},
+    onPublishCloudOta: () -> Unit = {},
+    onCopyPortalFeedJson: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val formattedSyncTime = if (syncState.lastSyncMillis > 0L) {
         SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(syncState.lastSyncMillis))
     } else {
         PortalText.tr(language, "ще не виконувалась", "noch nicht", "never yet", "טרם בוצע", "jamais", "ещё не выполнялась")
+    }
+    val formattedCloudTime = if (syncState.lastCloudSyncMillis > 0L) {
+        SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(syncState.lastCloudSyncMillis))
+    } else {
+        PortalText.tr(language, "очікує підключення", "wartet", "pending", "ממתין", "en attente", "ожидает")
     }
 
     Surface(
@@ -395,12 +404,12 @@ fun AdminGitHubAutoSyncCard(
                     Text(
                         text = PortalText.tr(
                             language,
-                            uk = "GitHub Автооновлення APK і контенту",
-                            de = "GitHub Auto-Update (APK & Inhalte)",
-                            en = "GitHub Auto-Update (APK & Content)",
-                            he = "עדכון אוטומטי מ-GitHub",
-                            fr = "Mise à jour auto GitHub",
-                            ru = "GitHub Автообновление APK и контента"
+                            uk = "Живі OTA-оновлення контенту і матеріалів (без APK)",
+                            de = "Live OTA-Updates (Inhalte & Infos ohne APK)",
+                            en = "Zero-APK Live Content & Material Updates",
+                            he = "עדכוני תוכן וחומרים חיים (ללא APK)",
+                            fr = "Mises à jour OTA de contenu (sans APK)",
+                            ru = "Автообновление публикаций и материалов (без APK)"
                         ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
@@ -424,15 +433,29 @@ fun AdminGitHubAutoSyncCard(
             Text(
                 text = PortalText.tr(
                     language,
-                    uk = "Остання перевірка: $formattedSyncTime • Акції: ${syncState.syncedDealsCount}, Банери: ${syncState.syncedAdsCount}, Розіграші: ${syncState.syncedGiveawaysCount}",
-                    de = "Letzter Sync: $formattedSyncTime • Deals: ${syncState.syncedDealsCount}, Ads: ${syncState.syncedAdsCount}",
-                    en = "Last check: $formattedSyncTime • Synced deals: ${syncState.syncedDealsCount}, ads: ${syncState.syncedAdsCount}, giveaways: ${syncState.syncedGiveawaysCount}",
-                    he = "סנכרון אחרון: $formattedSyncTime • מבצעים: ${syncState.syncedDealsCount}",
-                    fr = "Dernière vérif. : $formattedSyncTime • Offres : ${syncState.syncedDealsCount}",
-                    ru = "Последняя проверка: $formattedSyncTime • Акции: ${syncState.syncedDealsCount}, Баннеры: ${syncState.syncedAdsCount}, Розыгрыши: ${syncState.syncedGiveawaysCount}"
+                    uk = "GitHub ($formattedSyncTime): акцій ${syncState.syncedDealsCount}, банерів ${syncState.syncedAdsCount}, розіграшів ${syncState.syncedGiveawaysCount}, матеріалів ${syncState.syncedMenuItemsCount}",
+                    de = "GitHub ($formattedSyncTime): ${syncState.syncedDealsCount} Deals, ${syncState.syncedAdsCount} Ads, ${syncState.syncedMenuItemsCount} Infos",
+                    en = "GitHub ($formattedSyncTime): ${syncState.syncedDealsCount} deals, ${syncState.syncedAdsCount} ads, ${syncState.syncedGiveawaysCount} giveaways, ${syncState.syncedMenuItemsCount} materials",
+                    he = "GitHub ($formattedSyncTime): ${syncState.syncedDealsCount} מבצעים, ${syncState.syncedMenuItemsCount} תכנים",
+                    fr = "GitHub ($formattedSyncTime) : ${syncState.syncedDealsCount} offres, ${syncState.syncedMenuItemsCount} infos",
+                    ru = "GitHub ($formattedSyncTime): акций ${syncState.syncedDealsCount}, баннеров ${syncState.syncedAdsCount}, розыгрышей ${syncState.syncedGiveawaysCount}, материалов ${syncState.syncedMenuItemsCount}"
                 ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
+            )
+
+            Text(
+                text = PortalText.tr(
+                    language,
+                    uk = "Хмарна OTA-стрічка Firestore ($formattedCloudTime): активних записів — ${syncState.cloudSyncedCount}",
+                    de = "Firestore Live-Feed ($formattedCloudTime): ${syncState.cloudSyncedCount} aktive Einträge",
+                    en = "Firestore Real-Time Feed ($formattedCloudTime): ${syncState.cloudSyncedCount} live items",
+                    he = "פיד ענן בזמן אמת ($formattedCloudTime): ${syncState.cloudSyncedCount} פריטים",
+                    fr = "Flux temps réel Firestore ($formattedCloudTime) : ${syncState.cloudSyncedCount} éléments",
+                    ru = "Облачная лента Firestore ($formattedCloudTime): живых записей — ${syncState.cloudSyncedCount}"
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = EmeraldSecondary
             )
 
             if (syncState.lastError != null) {
@@ -482,6 +505,42 @@ fun AdminGitHubAutoSyncCard(
             }
 
             Button(
+                onClick = onPublishCloudOta,
+                enabled = !syncState.isPublishingCloudOta,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("admin_publish_cloud_ota_button")
+            ) {
+                if (syncState.isPublishingCloudOta) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                } else {
+                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = if (syncState.isPublishingCloudOta) "Публікація в хмару..." else "Опублікувати контент усім (без APK)",
+                        de = if (syncState.isPublishingCloudOta) "Veröffentliche..." else "Inhalte live für alle pushen (ohne APK)",
+                        en = if (syncState.isPublishingCloudOta) "Publishing Live..." else "Push Content Live to All Users (No APK)",
+                        he = if (syncState.isPublishingCloudOta) "מפרסם לענן..." else "פרסם תוכן לכולם (ללא APK)",
+                        fr = if (syncState.isPublishingCloudOta) "Publication..." else "Publier en direct sans APK",
+                        ru = if (syncState.isPublishingCloudOta) "Публикация в облако..." else "Обновить контент у всех (без APK)"
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Button(
                 onClick = onSyncNow,
                 enabled = !syncState.isSyncing,
                 shape = RoundedCornerShape(12.dp),
@@ -512,6 +571,31 @@ fun AdminGitHubAutoSyncCard(
                         ru = if (syncState.isSyncing) "Синхронизация..." else "Проверить обновления на GitHub"
                     ),
                     color = Color.White
+                )
+            }
+
+            OutlinedButton(
+                onClick = onCopyPortalFeedJson,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("admin_copy_portal_feed_button")
+            ) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Скопіювати portal-feed.json для GitHub",
+                        de = "portal-feed.json für GitHub kopieren",
+                        en = "Copy portal-feed.json for GitHub",
+                        he = "העתק portal-feed.json ל-GitHub",
+                        fr = "Copier portal-feed.json pour GitHub",
+                        ru = "Скопировать portal-feed.json для GitHub"
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

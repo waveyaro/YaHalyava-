@@ -993,37 +993,28 @@ fun YaHalyavaStartupSplash(
         ) {
             Box(
                 modifier = Modifier
-                    .size(144.dp)
+                    .size(164.dp)
                     .scale(logoScale)
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                CoralPrimary.copy(alpha = 0.42f),
-                                AmberGold.copy(alpha = 0.16f),
+                                CoralPrimary.copy(alpha = 0.45f),
+                                AmberGold.copy(alpha = 0.18f),
                                 Color.Transparent
                             )
                         )
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = CoralPrimary,
-                    border = BorderStroke(2.5.dp, UkraineGold.copy(alpha = 0.85f)),
-                    shadowElevation = 12.dp,
-                    modifier = Modifier.size(116.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.yahalyava_icon_fg_1796315686635),
-                        contentDescription = stringResource(R.string.cd_brand_logo),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp)
-                            .clip(CircleShape)
-                    )
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.splash_logo_circle),
+                    contentDescription = stringResource(R.string.cd_brand_logo),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(138.dp)
+                        .clip(CircleShape)
+                )
             }
 
             Column(

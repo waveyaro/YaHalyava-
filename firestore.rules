@@ -136,6 +136,37 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidPortalContentType(t) {
+      return t is string && t in ['DEAL', 'AD', 'GIVEAWAY', 'MENU_INFO', 'ANNOUNCEMENT'];
+    }
+
+    function isValidPortalContent(data) {
+      return data.syncKey is string && data.syncKey.size() >= 1 && data.syncKey.size() <= 120 && data.syncKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+             isValidPortalContentType(data.itemType) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.summary is string && data.summary.size() <= 400 &&
+             data.body is string && data.body.size() <= 4000 &&
+             data.published is bool &&
+             data.featured is bool &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 64)) &&
+             (!('badge' in data) || (data.badge is string && data.badge.size() <= 32)) &&
+             (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 120)) &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 64)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 500)) &&
+             (!('imageUri' in data) || (data.imageUri is string && data.imageUri.size() <= 500)) &&
+             (!('expiresAtLabel' in data) || (data.expiresAtLabel is string && data.expiresAtLabel.size() <= 120)) &&
+             (!('slot' in data) || (data.slot is string && data.slot.size() <= 40)) &&
+             (!('adType' in data) || (data.adType is string && data.adType.size() <= 40)) &&
+             (!('ctaLabel' in data) || (data.ctaLabel is string && data.ctaLabel.size() <= 80)) &&
+             (!('accentColor' in data) || (data.accentColor is string && data.accentColor.size() <= 32)) &&
+             (!('emoji' in data) || (data.emoji is string && data.emoji.size() <= 16)) &&
+             (!('minPointsRequired' in data) || (data.minPointsRequired is int && data.minPointsRequired >= 0 && data.minPointsRequired <= 100000)) &&
+             (!('heightDp' in data) || (data.heightDp is int && data.heightDp >= 60 && data.heightDp <= 320)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /admins/{adminId} {
       allow get: if isSignedIn() && request.auth.uid == adminId;
       allow list, write: if false;
@@ -339,6 +370,52 @@ service cloud.firestore {
         existing().userId == request.auth.uid ||
         isAdmin()
       );
+    }
+
+    match /portal_content/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (
+        existing().published == true ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().published == true ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       isAdmin() &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().syncKey == itemId &&
+                       incoming().keys().hasAll([
+                         'syncKey', 'itemType', 'authorUid', 'title', 'summary', 'body',
+                         'published', 'featured', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'syncKey', 'itemType', 'authorUid', 'title', 'summary', 'body',
+                         'published', 'featured', 'category', 'badge', 'brandName',
+                         'promoCode', 'targetUrl', 'imageUri', 'expiresAtLabel',
+                         'slot', 'adType', 'ctaLabel', 'accentColor', 'emoji',
+                         'minPointsRequired', 'heightDp', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPortalContent(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       isAdmin() &&
+                       isValidPortalContent(incoming()) &&
+                       incoming().syncKey == existing().syncKey &&
+                       incoming().itemType == existing().itemType &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'summary', 'body', 'published', 'featured',
+                         'category', 'badge', 'brandName', 'promoCode', 'targetUrl',
+                         'imageUri', 'expiresAtLabel', 'slot', 'adType', 'ctaLabel',
+                         'accentColor', 'emoji', 'minPointsRequired', 'heightDp', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
     }
   }
 }

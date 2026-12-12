@@ -592,3 +592,119 @@ test("Halyava Hunter Quiz badges: owner reads empty list, unlocks/equips valid a
   );
 });
 
+test("Portal Content OTA sync: admin can publish & update; signed-in users read published only; unverified/non-admin writes fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const spoofAdminDb = testEnv.authenticatedContext("spoof_uid", {
+    email: "waveyaro@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const realAdminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  // Unauthenticated cannot read or write
+  await assertFails(unauthDb.collection("portal_content").where("published", "==", true).get());
+
+  // Non-admin & unverified admin cannot create OTA portal content
+  await assertFails(
+    aliceDb.collection("portal_content").doc("cloud_deal_1").set({
+      syncKey: "cloud_deal_1",
+      itemType: "DEAL",
+      authorUid: ALICE_UID,
+      title: "Fake Deal",
+      summary: "No permission",
+      body: "Blocked",
+      published: true,
+      featured: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    spoofAdminDb.collection("portal_content").doc("cloud_deal_1").set({
+      syncKey: "cloud_deal_1",
+      itemType: "DEAL",
+      authorUid: "spoof_uid",
+      title: "Spoof Deal",
+      summary: "Unverified email",
+      body: "Blocked",
+      published: true,
+      featured: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Real verified admin creates live published deal and unpublished draft
+  await assertSucceeds(
+    realAdminDb.collection("portal_content").doc("cloud_deal_1").set({
+      syncKey: "cloud_deal_1",
+      itemType: "DEAL",
+      authorUid: ADMIN_UID,
+      title: "YaHalyava Live Deal",
+      summary: "Synced without APK re-download",
+      body: "Fresh content straight to devices!",
+      published: true,
+      featured: true,
+      category: "GUTSCHEINE",
+      badge: "HOT",
+      brandName: "YaHalyava Live",
+      promoCode: "LIVE100",
+      targetUrl: "https://yarprint.pp.ua",
+      imageUri: "drawable:img_hero_promo",
+      expiresAtLabel: "Live OTA",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    realAdminDb.collection("portal_content").doc("cloud_draft_2").set({
+      syncKey: "cloud_draft_2",
+      itemType: "MENU_INFO",
+      authorUid: ADMIN_UID,
+      title: "Draft Guide",
+      summary: "Hidden draft",
+      body: "Not published yet",
+      published: false,
+      featured: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Signed-in user can query published == true and read published doc
+  await assertSucceeds(aliceDb.collection("portal_content").where("published", "==", true).get());
+  await assertSucceeds(aliceDb.collection("portal_content").doc("cloud_deal_1").get());
+
+  // Signed-in user cannot run unfiltered list or read unpublished draft or update/delete
+  await assertFails(aliceDb.collection("portal_content").get());
+  await assertFails(aliceDb.collection("portal_content").doc("cloud_draft_2").get());
+  await assertFails(
+    aliceDb.collection("portal_content").doc("cloud_deal_1").update({
+      title: "Hijacked",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Admin can update published deal and reject ghost fields
+  await assertSucceeds(
+    realAdminDb.collection("portal_content").doc("cloud_deal_1").update({
+      title: "YaHalyava Live Deal v2",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    realAdminDb.collection("portal_content").doc("cloud_deal_1").update({
+      ghostFlag: true,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+
