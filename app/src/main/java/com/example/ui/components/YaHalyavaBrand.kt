@@ -4,11 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +22,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -28,15 +36,23 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,6 +72,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
@@ -208,6 +225,47 @@ fun YaHalyavaWatermarkBadge(
                     }
                 },
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+            )
+        }
+    }
+}
+
+@Composable
+fun YaHalyavaVerifiedMarkPill(
+    language: PortalLanguage,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(99.dp),
+        color = CoralPrimary.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CardGiftcard,
+                contentDescription = null,
+                tint = CoralPrimary,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = PortalText.tr(
+                    language,
+                    uk = "YaHalyava Маркування",
+                    de = "YaHalyava Geprüft",
+                    en = "YaHalyava Branded",
+                    he = "מותג YaHalyava",
+                    fr = "Label YaHalyava",
+                    ru = "Маркировка YaHalyava"
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = FontWeight.ExtraBold,
+                color = CoralPrimary,
+                maxLines = 1
             )
         }
     }
@@ -848,3 +906,220 @@ fun formatAdRemainingLabel(
         else -> "${mins}m"
     }
 }
+
+@Composable
+fun YaHalyavaStartupSplash(
+    language: PortalLanguage,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        revealed = true
+    }
+
+    val logoScale by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0.78f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "splash_logo_scale"
+    )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 360),
+        label = "splash_content_alpha"
+    )
+
+    val wittySplashLine = remember(language) {
+        val options = when (language) {
+            PortalLanguage.UK -> listOf(
+                "Заряджаємо радар шари на 100% — гаманець може спати спокійно! 🦊",
+                "Козацька розвідка вже фільтрує найжирніші знижки та подарунки... 🔥",
+                "Шукаємо халяву швидше, ніж сусід встигає відкрити браузер! ⚡",
+                "Заварюємо безкоштовну каву і розпаковуємо свіжі промокоди ☕"
+            )
+            PortalLanguage.DE -> listOf(
+                "Schnäppchen-Radar läuft auf 100 % — dein Geldbeutel darf ausruhen! 🦊",
+                "Frische Gratisproben, Gutscheine & Humor werden geladen... 🔥"
+            )
+            PortalLanguage.EN -> listOf(
+                "Charging the freebie radar to 100% — your wallet can nap! 🦊",
+                "Brewing fresh promo codes, free samples & Ukrainian humor... 🔥"
+            )
+            PortalLanguage.HE -> listOf(
+                "טוענים את מכ\"ם המתנות ל-100% — הארנק יכול לנוח! 🦊"
+            )
+            PortalLanguage.FR -> listOf(
+                "Radar à bons plans chargé à 100 % — votre portefeuille souffle ! 🦊"
+            )
+            PortalLanguage.RU -> listOf(
+                "Заряжаем радар халявы на 100% — кошелёк может спать спокойно! 🦊",
+                "Собираем свежие акции, подарки и порцию юмора... 🔥"
+            )
+        }
+        options.random()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF0A1936),
+                        Color(0xFF13254B),
+                        Color(0xFF2A1626)
+                    )
+                )
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(24.dp)
+            .testTag("yahalyava_startup_splash")
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .alpha(contentAlpha),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(144.dp)
+                    .scale(logoScale)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                CoralPrimary.copy(alpha = 0.42f),
+                                AmberGold.copy(alpha = 0.16f),
+                                Color.Transparent
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = CoralPrimary,
+                    border = BorderStroke(2.5.dp, UkraineGold.copy(alpha = 0.85f)),
+                    shadowElevation = 12.dp,
+                    modifier = Modifier.size(116.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.yahalyava_icon_fg_1796315686635),
+                        contentDescription = stringResource(R.string.cd_brand_logo),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp)
+                            .clip(CircleShape)
+                    )
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = PortalText.brandWorldTagline(language).uppercase(),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        letterSpacing = 2.2.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = UkraineGold
+                )
+
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                            append("Ya")
+                        }
+                        withStyle(SpanStyle(color = CoralPrimary, fontWeight = FontWeight.ExtraBold)) {
+                            append("Halyava")
+                        }
+                    },
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 36.sp,
+                        letterSpacing = (-0.8).sp
+                    )
+                )
+
+                Text(
+                    text = PortalText.brandMotoTagline(language),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        letterSpacing = 1.1.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = EmeraldSecondary
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White.copy(alpha = 0.09f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                modifier = Modifier.padding(horizontal = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = UkraineGold,
+                        strokeWidth = 2.2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = wittySplashLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.92f),
+                        textAlign = TextAlign.Start
+                    )
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(99.dp),
+            color = Color.White.copy(alpha = 0.1f),
+            border = BorderStroke(1.dp, UkraineGold.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CreativeUkrainianTridentFlag(modifier = Modifier.size(width = 28.dp, height = 18.dp))
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "made Yarovoy studio • Зроблено в Україні",
+                        de = "made Yarovoy studio • Hergestellt in der Ukraine",
+                        en = "made Yarovoy studio • Made in Ukraine",
+                        he = "made Yarovoy studio • תוצרת אוקראינה",
+                        fr = "made Yarovoy studio • Fabriqué en Ukraine",
+                        ru = "made Yarovoy studio • Сделано в Украине"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+

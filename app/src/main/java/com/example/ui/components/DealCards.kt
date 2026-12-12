@@ -267,12 +267,26 @@ fun DealFeedCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = deal.brandName.uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = EmeraldSecondary,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.weight(1f, fill = false),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = deal.brandName.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EmeraldSecondary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (deal.syncKey.startsWith("promoter_") ||
+                            deal.brandName.contains("YaHalyava", ignoreCase = true)
+                        ) {
+                            YaHalyavaVerifiedMarkPill(language = language)
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Visibility,

@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +68,7 @@ import com.example.ui.components.BadgePill
 import com.example.ui.components.DealMediaImage
 import com.example.ui.components.SocialShareSection
 import com.example.ui.components.SocialShareTarget
+import com.example.ui.components.YaHalyavaVerifiedMarkPill
 import com.example.ui.components.YaHalyavaWatermarkBadge
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.openExternalUrlSafely
@@ -73,6 +76,7 @@ import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DealDetailScreen(
     deal: DealEntity?,
@@ -226,16 +230,21 @@ fun DealDetailScreen(
 
             item(key = "meta_and_title") {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (badge != DealBadge.NONE) {
-                            BadgePill(badge = badge, language = language)
+                            BadgePill(
+                                badge = badge,
+                                language = language,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
                         }
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = category.label(language),
@@ -247,8 +256,17 @@ fun DealDetailScreen(
                         Text(
                             text = deal.brandName,
                             style = MaterialTheme.typography.labelLarge,
-                            color = EmeraldSecondary
+                            color = EmeraldSecondary,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
+                        if (deal.syncKey.startsWith("promoter_") ||
+                            deal.brandName.contains("YaHalyava", ignoreCase = true)
+                        ) {
+                            YaHalyavaVerifiedMarkPill(
+                                language = language,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))

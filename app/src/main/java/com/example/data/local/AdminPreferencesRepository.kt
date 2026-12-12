@@ -51,6 +51,7 @@ class AdminPreferencesRepository(private val context: Context) {
         val DISMISSED_UPDATE_VERSION_CODE = intPreferencesKey("dismissed_update_version_code")
         val LAST_PROMPTED_UPDATE_VERSION_CODE = intPreferencesKey("last_prompted_update_version_code")
         val DISMISSED_ANNOUNCEMENT_ID = stringPreferencesKey("dismissed_announcement_id")
+        val LAST_PROMOTER_SYNC_MILLIS = longPreferencesKey("last_promoter_sync_millis")
     }
 
     companion object {
@@ -126,6 +127,10 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val lastGitHubSyncMillis: Flow<Long> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.LAST_GITHUB_SYNC_MILLIS] ?: 0L
+    }
+
+    val lastPromoterSyncMillis: Flow<Long> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.LAST_PROMOTER_SYNC_MILLIS] ?: 0L
     }
 
     val dismissedUpdateVersionCode: Flow<Int> = context.adminDataStore.data.map { prefs ->
@@ -215,6 +220,12 @@ class AdminPreferencesRepository(private val context: Context) {
         context.adminDataStore.edit { prefs ->
             prefs[Keys.LAST_GITHUB_FEED_VERSION] = feedVersion
             prefs[Keys.LAST_GITHUB_SYNC_MILLIS] = syncedAtMillis
+        }
+    }
+
+    suspend fun savePromoterSyncMillis(syncedAtMillis: Long) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.LAST_PROMOTER_SYNC_MILLIS] = syncedAtMillis
         }
     }
 

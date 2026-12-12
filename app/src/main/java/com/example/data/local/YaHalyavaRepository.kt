@@ -156,6 +156,55 @@ class YaHalyavaRepository(
         }
     }
 
+    data class PromoterMergeStats(
+        val insertedCount: Int,
+        val updatedCount: Int,
+        val sourceUsed: String,
+        val error: String? = null
+    ) {
+        val totalSynced: Int get() = insertedCount + updatedCount
+    }
+
+    suspend fun syncFromPromoterInUa(): PromoterMergeStats {
+        val result = PromoterInUaSync.fetchBrandedDeals()
+        if (result.deals.isEmpty()) {
+            return PromoterMergeStats(
+                insertedCount = 0,
+                updatedCount = 0,
+                sourceUsed = result.sourceUsed,
+                error = result.error
+            )
+        }
+        var inserted = 0
+        var updated = 0
+        val now = System.currentTimeMillis()
+        result.deals.forEachIndexed { idx, incoming ->
+            if (incoming.syncKey.isBlank()) return@forEachIndexed
+            val existing = dealDao.findDealBySyncKey(incoming.syncKey)
+            if (existing == null) {
+                dealDao.insertDeal(incoming.copy(createdAt = now - (idx * 1_000L)))
+                inserted++
+            } else {
+                dealDao.updateDeal(
+                    incoming.copy(
+                        id = existing.id,
+                        isBookmarked = existing.isBookmarked,
+                        isFeatured = existing.isFeatured,
+                        viewsCount = existing.viewsCount,
+                        createdAt = existing.createdAt
+                    )
+                )
+                updated++
+            }
+        }
+        return PromoterMergeStats(
+            insertedCount = inserted,
+            updatedCount = updated,
+            sourceUsed = result.sourceUsed,
+            error = null
+        )
+    }
+
     data class GitHubMergeStats(
         val dealsUpserted: Int,
         val adsUpserted: Int,

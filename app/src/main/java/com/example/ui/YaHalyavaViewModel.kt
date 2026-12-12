@@ -147,6 +147,9 @@ class YaHalyavaViewModel(
     private val _gitHubSyncState = MutableStateFlow(GitHubSyncUiState())
     val gitHubSyncState: StateFlow<GitHubSyncUiState> = _gitHubSyncState.asStateFlow()
 
+    private val _isPromoterSyncing = MutableStateFlow(false)
+    val isPromoterSyncing: StateFlow<Boolean> = _isPromoterSyncing.asStateFlow()
+
     private var timerJob: Job? = null
     private var apkDownloadJob: Job? = null
     private var pendingInstallAfterPermission = false
@@ -324,13 +327,15 @@ class YaHalyavaViewModel(
             )
             val currentLang = adminPrefs.portalLanguage.first()
             repository.syncFromYarPrintSite(currentLang)
+            launch { syncPromoterInUaInternal(manual = false) }
             syncGitHubInternal(manual = false)
         }
 
-        // Background GitHub auto-sync every 10 minutes while app is active
+        // Background auto-sync (GitHub + Promoter.in.ua -> YaHalyava) every 10 minutes while app is active
         viewModelScope.launch {
             while (true) {
                 delay(10 * 60_000L)
+                launch { syncPromoterInUaInternal(manual = false) }
                 syncGitHubInternal(manual = false)
             }
         }
@@ -498,6 +503,66 @@ class YaHalyavaViewModel(
         }
     }
 
+    fun syncPromoterInUaNow() {
+        viewModelScope.launch {
+            syncPromoterInUaInternal(manual = true)
+        }
+    }
+
+    private suspend fun syncPromoterInUaInternal(manual: Boolean) {
+        if (_isPromoterSyncing.value) return
+        _isPromoterSyncing.value = true
+        try {
+            val stats = repository.syncFromPromoterInUa()
+            if (stats.error == null && stats.totalSynced > 0) {
+                adminPrefs.savePromoterSyncMillis(System.currentTimeMillis())
+                if (manual) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Додано ${stats.insertedCount} і оновлено ${stats.updatedCount} публікацій під брендом YaHalyava! 🦊",
+                            de = "${stats.insertedCount} neue & ${stats.updatedCount} aktualisierte Deals mit YaHalyava-Branding!",
+                            en = "Added ${stats.insertedCount} & updated ${stats.updatedCount} YaHalyava-branded deals!",
+                            he = "נוספו ${stats.insertedCount} ועודכנו ${stats.updatedCount} מבצעים במיתוג YaHalyava!",
+                            fr = "${stats.insertedCount} ajoutées et ${stats.updatedCount} mises à jour sous YaHalyava !",
+                            ru = "Добавлено ${stats.insertedCount} и обновлено ${stats.updatedCount} публикаций с логотипом YaHalyava! 🦊"
+                        )
+                    )
+                }
+            } else if (manual) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Не вдалося отримати нові публікації (${stats.error ?: "порожня стрічка"})",
+                        de = "Keine neuen Beiträge abrufbar (${stats.error ?: "leer"})",
+                        en = "Could not fetch fresh deals (${stats.error ?: "empty"})",
+                        he = "לא ניתן היה למשוך פרסומים חדשים (${stats.error ?: "ריק"})",
+                        fr = "Impossible de récupérer de nouvelles offres (${stats.error ?: "vide"})",
+                        ru = "Не удалось загрузить новые публикации (${stats.error ?: "пусто"})"
+                    )
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            if (manual) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Помилка автосинхронізації: ${t.message ?: "невідома"}",
+                        de = "Auto-Sync-Fehler: ${t.message ?: "unbekannt"}",
+                        en = "Auto-sync error: ${t.message ?: "unknown"}",
+                        he = "שגיאת סנכרון אוטומטי: ${t.message ?: "לא ידוע"}",
+                        fr = "Erreur de sync auto : ${t.message ?: "inconnue"}",
+                        ru = "Ошибка автосинхронизации: ${t.message ?: "неизвестно"}"
+                    )
+                )
+            }
+        } finally {
+            _isPromoterSyncing.value = false
+        }
+    }
+
     fun syncGitHubNow(manual: Boolean = true) {
         viewModelScope.launch {
             syncGitHubInternal(manual = manual)
@@ -639,6 +704,12 @@ class YaHalyavaViewModel(
     }
 
     fun onAppResumed() {
+        viewModelScope.launch {
+            val lastPromoterSync = adminPrefs.lastPromoterSyncMillis.first()
+            if (System.currentTimeMillis() - lastPromoterSync >= 10 * 60_000L) {
+                syncPromoterInUaInternal(manual = false)
+            }
+        }
         val release = _gitHubSyncState.value.availableUpdate ?: return
         val appContext = adminPrefs.appContext
         val canInstall = ApkAutoUpdater.canInstallPackages(appContext)

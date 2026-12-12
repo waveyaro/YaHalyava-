@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -143,6 +145,8 @@ fun AdminDashboardScreen(
     onSetHumorAutoRotate: (Boolean) -> Unit,
     onSetHumorIntervalSeconds: (Int) -> Unit,
     onSyncYarPrint: () -> Unit,
+    isPromoterSyncing: Boolean = false,
+    onSyncPromoter: () -> Unit = {},
     onSetLanguage: (PortalLanguage) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSaveDeal: (DealEntity) -> Unit,
@@ -548,6 +552,44 @@ fun AdminDashboardScreen(
                                             he = "סנכרן מידע מ-yarprint.pp.ua",
                                             fr = "Synchroniser yarprint.pp.ua",
                                             ru = "Синхронизировать с yarprint.pp.ua (лого YaHalyava)"
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = onSyncPromoter,
+                                    enabled = !isPromoterSyncing,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .testTag("sync_promoter_button")
+                                ) {
+                                    if (isPromoterSyncing) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = CoralPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Автоімпорт акцій UA (гумор + лого YaHalyava)",
+                                            de = "UA-Deals Auto-Import (Humor + YaHalyava-Logo)",
+                                            en = "Auto-import UA Deals (Humor + YaHalyava Logo)",
+                                            he = "ייבוא מבצעי UA אוטומטי (הומור + YaHalyava)",
+                                            fr = "Auto-import offres UA (Humour + YaHalyava)",
+                                            ru = "Автоимпорт акций UA (укр. юмор + лого YaHalyava)"
                                         ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis

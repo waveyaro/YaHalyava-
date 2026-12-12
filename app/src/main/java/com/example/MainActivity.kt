@@ -5,7 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -95,6 +101,7 @@ import com.example.ui.components.CloudAlertsDialog
 import com.example.ui.components.HolidayVisualOverlay
 import com.example.ui.components.PortalMenuSheet
 import com.example.ui.components.SmartSearchDialog
+import com.example.ui.components.YaHalyavaStartupSplash
 import com.example.ui.screens.AdPricingAndOrderScreen
 import com.example.ui.screens.AdminAuthScreen
 import com.example.ui.screens.AdminDashboardScreen
@@ -108,6 +115,7 @@ import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 
 object Routes {
@@ -320,6 +328,7 @@ fun YaHalyavaApp(
     val userRecoveryState by viewModel.userRecoveryState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val gitHubSyncState by viewModel.gitHubSyncState.collectAsStateWithLifecycle()
+    val isPromoterSyncing by viewModel.isPromoterSyncing.collectAsStateWithLifecycle()
 
     var fcmToken by remember { mutableStateOf("") }
     var topicNewContent by remember { mutableStateOf(true) }
@@ -464,7 +473,15 @@ fun YaHalyavaApp(
     var showMenuSheet by rememberSaveable { mutableStateOf(false) }
     var showCloudAlertsDialog by rememberSaveable { mutableStateOf(false) }
     var showSmartSearchDialog by rememberSaveable { mutableStateOf(false) }
+    var showStartupSplash by rememberSaveable { mutableStateOf(true) }
     var homeScrollSignal by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        if (showStartupSplash) {
+            delay(1450L)
+            showStartupSplash = false
+        }
+    }
 
     LaunchedEffect(openAlertsSignal) {
         if (openAlertsSignal) {
@@ -509,7 +526,8 @@ fun YaHalyavaApp(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 720.dp
 
         Scaffold(
@@ -1058,6 +1076,8 @@ fun YaHalyavaApp(
                                         targetUrl = "https://yarprint.pp.ua"
                                     )
                                 },
+                                isPromoterSyncing = isPromoterSyncing,
+                                onSyncPromoter = viewModel::syncPromoterInUaNow,
                                 onSetLanguage = viewModel::setLanguage,
                                 onSetThemeMode = viewModel::setThemeMode,
                                 onSaveDeal = { deal ->
@@ -1351,6 +1371,19 @@ fun YaHalyavaApp(
                     }
                 },
                 onDismiss = { showSmartSearchDialog = false }
+            )
+        }
+        }
+
+        AnimatedVisibility(
+            visible = showStartupSplash,
+            enter = fadeIn(animationSpec = tween(durationMillis = 150)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 420)) +
+                scaleOut(targetScale = 1.04f, animationSpec = tween(durationMillis = 420))
+        ) {
+            YaHalyavaStartupSplash(
+                language = language,
+                onDismiss = { showStartupSplash = false }
             )
         }
     }
