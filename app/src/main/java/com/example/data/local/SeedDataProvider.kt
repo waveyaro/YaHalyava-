@@ -27,7 +27,8 @@ object SeedDataProvider {
             isFeatured = true,
             isPublished = true,
             viewsCount = 742,
-            createdAt = now - 1800_000L
+            createdAt = now - 1800_000L,
+            syncKey = "sponsored_ua_seed_1"
         ),
         DealEntity(
             title = "Мега-розіграш: 5G-смартфон + навушники «Шумодав від порад»",
@@ -63,19 +64,20 @@ object SeedDataProvider {
         ),
         DealEntity(
             title = "15 € Gutschein + 10 % кешбек «На пампушки вистачить!»",
-            summary = "Секретний промокод для онлайн-шопінгу: економ на кошику так, щоб гаманець аж заспівав!",
-            description = "Як активувати знижку:\n1. Натисни на промокод і скопіюй його.\n2. Перейди до магазину-партнера.\n3. Встав код у кошику — ціна впаде миттєво, як сніг у квітні.",
+            summary = "Секретний промокод для онлайн-шопінгу в Німеччині: економ на кошику так, щоб гаманець аж заспівав!",
+            description = "Як активувати знижку:\n1. Натисни на промокод і скопіюй його.\n2. Перейди до магазину-партнера в Німеччині.\n3. Встав код у кошику — ціна впаде миттєво, як сніг у квітні.",
             category = DealCategory.GUTSCHEINE.name,
             badge = DealBadge.TOP.name,
-            brandName = "SparFuchs & Borscht",
+            brandName = "SparFuchs Berlin DE",
             promoCode = "HALYAVA15",
             targetUrl = "https://www.google.com/search?q=gutscheine+cashback+deutschland",
             imageUri = "drawable:img_ad_banner_de",
             expiresAtLabel = "Діє до 30.12.2026",
-            isFeatured = false,
+            isFeatured = true,
             isPublished = true,
             viewsCount = 612,
-            createdAt = now - 28_800_000L
+            createdAt = now - 28_800_000L,
+            syncKey = "sponsored_de_seed_1"
         )
     )
 

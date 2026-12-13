@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +47,7 @@ import com.example.data.model.DealBadge
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
+import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.PortalText
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
@@ -58,6 +60,17 @@ fun HeroSpotlightCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sponsoredRegion = SponsoredPartnerRegion.fromDeal(deal)
+    if (sponsoredRegion != SponsoredPartnerRegion.NONE) {
+        FeaturedSponsoredHeroCard(
+            deal = deal,
+            region = sponsoredRegion,
+            language = language,
+            onClick = onClick,
+            modifier = modifier
+        )
+        return
+    }
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
 
@@ -160,6 +173,28 @@ fun DealFeedCard(
     modifier: Modifier = Modifier,
     onShareClick: (() -> Unit)? = null
 ) {
+    val sponsoredRegion = SponsoredPartnerRegion.fromDeal(deal)
+    if (sponsoredRegion != SponsoredPartnerRegion.NONE) {
+        val context = LocalContext.current
+        FeaturedSponsoredDealCard(
+            deal = deal,
+            region = sponsoredRegion,
+            language = language,
+            onCardClick = onCardClick,
+            onBookmarkClick = onBookmarkClick,
+            onCopyPromoCode = onCopyPromoCode,
+            onClaimOffer = {
+                if (deal.targetUrl.isNotBlank()) {
+                    openExternalUrlSafely(context, deal.targetUrl)
+                } else {
+                    onCardClick()
+                }
+            },
+            modifier = modifier,
+            onShareClick = onShareClick
+        )
+        return
+    }
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
 

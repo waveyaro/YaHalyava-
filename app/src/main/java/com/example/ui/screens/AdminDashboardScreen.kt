@@ -658,6 +658,16 @@ fun AdminDashboardScreen(
                             }
                         }
 
+                        item(key = "ukrainian_ad_networks_helper") {
+                            com.example.ui.components.UkrainianAdNetworksCard(
+                                language = language,
+                                onCreatePresetAd = { presetAd ->
+                                    editingAd = presetAd
+                                    showAdDialog = true
+                                }
+                            )
+                        }
+
                         items(ads, key = { it.id }) { ad ->
                             AdminAdRow(
                                 ad = ad,

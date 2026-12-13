@@ -350,7 +350,12 @@ fun HtmlAdBannerView(
                 val badgeLine = parsed.lines.firstOrNull()?.takeIf {
                     it.contains("ANZEIGE", ignoreCase = true) ||
                         it.contains("WERBUNG", ignoreCase = true) ||
-                        it.contains("DEUTSCHLAND", ignoreCase = true)
+                        it.contains("DEUTSCHLAND", ignoreCase = true) ||
+                        it.contains("РЕКЛАМА", ignoreCase = true) ||
+                        it.contains("ПАРТНЕР", ignoreCase = true) ||
+                        it.contains("УКРАЇНА", ignoreCase = true) ||
+                        it.contains("УКРАИНА", ignoreCase = true) ||
+                        it.contains("СПОНСОР", ignoreCase = true)
                 }
                 val contentLines = if (badgeLine != null) parsed.lines.drop(1) else parsed.lines
 

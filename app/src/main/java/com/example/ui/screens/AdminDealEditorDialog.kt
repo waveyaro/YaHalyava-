@@ -57,9 +57,11 @@ import com.example.data.model.DealBadge
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
+import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.AdminAiDraftState
 import com.example.ui.PortalText
 import com.example.ui.components.DealMediaImage
+import com.example.ui.components.FeaturedSponsoredDealCard
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
@@ -94,6 +96,7 @@ fun AdminDealEditorDialog(
     var imageUri by remember { mutableStateOf(initialDeal?.imageUri ?: "drawable:img_deal_samples") }
     var isFeatured by remember { mutableStateOf(initialDeal?.isFeatured ?: false) }
     var isPublished by remember { mutableStateOf(initialDeal?.isPublished ?: true) }
+    var sponsoredRegion by remember { mutableStateOf(SponsoredPartnerRegion.fromDeal(initialDeal)) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -159,6 +162,98 @@ fun AdminDealEditorDialog(
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_back))
+                    }
+                }
+
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Партнерський статус / Шаблони локальних акцій",
+                        de = "Partner-Status / Lokale Deal-Vorlagen",
+                        en = "Sponsored Partner Status / Local Templates",
+                        he = "סטטוס שותף ממומן / תבניות מקומיות",
+                        fr = "Statut partenaire / Modèles locaux",
+                        ru = "Партнёрский статус / Шаблоны локальных акций"
+                    ),
+                    style = MaterialTheme.typography.labelLarge
+                )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SponsoredPartnerRegion.entries.forEach { region ->
+                        FilterChip(
+                            selected = sponsoredRegion == region,
+                            onClick = {
+                                sponsoredRegion = region
+                                if (region != SponsoredPartnerRegion.NONE) {
+                                    isFeatured = true
+                                }
+                            },
+                            label = { Text(region.label(language)) },
+                            modifier = Modifier.testTag("deal_sponsored_region_${region.name}")
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            sponsoredRegion = SponsoredPartnerRegion.UKRAINE
+                            isFeatured = true
+                            isPublished = true
+                            category = DealCategory.GUTSCHEINE
+                            badge = DealBadge.TOP
+                            brandName = "Локальний Партнер UA"
+                            title = "🇺🇦 Партнерська знижка -25% + доставка по Україні"
+                            summary = "Локальний український партнер: спеціальний промокод для користувачів YaHalyava."
+                            description = "1. Скопіюйте промокод нижче.\n2. Перейдіть на сайт локального українського партнера.\n3. Отримайте бонус або знижку при оформленні замовлення."
+                            promoCode = "HALYAVAUA"
+                            expiresAtLabel = "Актуально зараз"
+                            imageUri = "drawable:img_hero_promo"
+                            if (targetUrl.isBlank()) targetUrl = "https://www.salesdoubler.com.ua"
+                            validationError = null
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("deal_template_ua_partner")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "🇺🇦 Шаблон UA", "🇺🇦 UA Vorlage", "🇺🇦 UA Template", "🇺🇦 תבנית UA", "🇺🇦 Modèle UA", "🇺🇦 Шаблон UA"),
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            sponsoredRegion = SponsoredPartnerRegion.GERMANY
+                            isFeatured = true
+                            isPublished = true
+                            category = DealCategory.GUTSCHEINE
+                            badge = DealBadge.HOT
+                            brandName = "Lokaler Partner DE"
+                            title = "🇩🇪 20 € Rabatt + Gratis Versand bei Partner-Shops"
+                            summary = "Локальна пропозиція в Німеччині: ексклюзивний бонус і безкоштовна доставка."
+                            description = "1. Gutscheincode kopieren.\n2. Zum deutschen Partner-Shop wechseln.\n3. Im Warenkorb einlösen und sofort sparen!"
+                            promoCode = "SPARDE20"
+                            expiresAtLabel = "Nur kurze Zeit"
+                            imageUri = "drawable:img_ad_banner_de"
+                            if (targetUrl.isBlank()) targetUrl = "https://www.google.com/search?q=gutscheine+deutschland"
+                            validationError = null
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("deal_template_de_partner")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "🇩🇪 Шаблон DE", "🇩🇪 DE Vorlage", "🇩🇪 DE Template", "🇩🇪 תבנית DE", "🇩🇪 Modèle DE", "🇩🇪 Шаблон DE"),
+                            maxLines = 1
+                        )
                     }
                 }
 
@@ -387,6 +482,50 @@ fun AdminDealEditorDialog(
                     }
                 }
 
+                if (sponsoredRegion != SponsoredPartnerRegion.NONE && title.isNotBlank()) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Попередній перегляд партнерської картки",
+                            de = "Live-Vorschau Partner-Karte",
+                            en = "Sponsored Card Live Preview",
+                            he = "תצוגה מקדימה של כרטיס שותף",
+                            fr = "Aperçu carte partenaire",
+                            ru = "Предпросмотр партнёрской карточки"
+                        ),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    FeaturedSponsoredDealCard(
+                        deal = DealEntity(
+                            id = initialDeal?.id ?: 0L,
+                            title = title.trim(),
+                            summary = summary.ifBlank { title.trim() },
+                            description = description,
+                            category = category.name,
+                            badge = badge.name,
+                            brandName = brandName.ifBlank { "YaHalyava Partner" },
+                            promoCode = promoCode.trim(),
+                            targetUrl = targetUrl.trim(),
+                            imageUri = imageUri.trim(),
+                            expiresAtLabel = expiresAtLabel.trim(),
+                            isFeatured = isFeatured,
+                            isPublished = isPublished,
+                            viewsCount = initialDeal?.viewsCount ?: 0,
+                            syncKey = SponsoredPartnerRegion.applyToSyncKey(
+                                existingSyncKey = initialDeal?.syncKey.orEmpty(),
+                                region = sponsoredRegion,
+                                fallbackId = initialDeal?.id ?: 0L
+                            )
+                        ),
+                        region = sponsoredRegion,
+                        language = language,
+                        onCardClick = {},
+                        onBookmarkClick = {},
+                        onCopyPromoCode = {},
+                        onClaimOffer = {}
+                    )
+                }
+
                 if (validationError != null) {
                     Text(
                         text = validationError!!,
@@ -409,6 +548,13 @@ fun AdminDealEditorDialog(
                             )
                             return@Button
                         }
+                        val now = System.currentTimeMillis()
+                        val resolvedSyncKey = SponsoredPartnerRegion.applyToSyncKey(
+                            existingSyncKey = initialDeal?.syncKey.orEmpty(),
+                            region = sponsoredRegion,
+                            fallbackId = initialDeal?.id ?: 0L,
+                            now = now
+                        )
                         onSave(
                             DealEntity(
                                 id = initialDeal?.id ?: 0L,
@@ -426,7 +572,8 @@ fun AdminDealEditorDialog(
                                 isPublished = isPublished,
                                 isBookmarked = initialDeal?.isBookmarked ?: false,
                                 viewsCount = initialDeal?.viewsCount ?: 0,
-                                createdAt = initialDeal?.createdAt ?: System.currentTimeMillis()
+                                createdAt = initialDeal?.createdAt ?: now,
+                                syncKey = resolvedSyncKey
                             )
                         )
                     },

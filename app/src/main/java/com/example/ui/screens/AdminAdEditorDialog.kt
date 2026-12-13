@@ -101,7 +101,8 @@ fun AdminAdEditorDialog(
             if ((initialAd?.durationValue ?: 0) > 0) initialAd!!.durationValue.toString() else "24"
         )
     }
-    var resetTimerFromNow by remember { mutableStateOf(initialAd == null) }
+    val isNewAd = initialAd == null || initialAd.id == 0L
+    var resetTimerFromNow by remember { mutableStateOf(isNewAd) }
     var showHtmlPreview by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
@@ -142,7 +143,7 @@ fun AdminAdEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (initialAd == null) {
+                        text = if (isNewAd) {
                             PortalText.tr(language, "Додати рекламу", "Neue Werbung", "Add Ad Placement", "הוסף פרסומת", "Ajouter une pub", "Добавить рекламу")
                         } else {
                             PortalText.tr(language, "Редагувати рекламу", "Werbung bearbeiten", "Edit Ad Placement", "ערוך פרסומת", "Modifier la pub", "Редактировать рекламу")
@@ -277,6 +278,30 @@ fun AdminAdEditorDialog(
                     }
 
                     AdType.TEXT_AD -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = PortalText.tr(language, "Швидкий шаблон", "Vorlage", "Quick Preset", "תבנית מהירה", "Modèle rapide", "Быстрый шаблон"),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (title.isBlank()) title = "UA CPA Partner"
+                                    textHeadline = "🇺🇦 Гарячі знижки та кешбек UA"
+                                    textBody = "Підключіть своє партнерське посилання SalesDoubler або Admitad UA."
+                                    textCtaLabel = "Забрати →"
+                                    textAccentColor = "UKRAINE"
+                                    if (targetUrl.isBlank()) targetUrl = "https://www.salesdoubler.com.ua"
+                                    validationError = null
+                                },
+                                modifier = Modifier.testTag("ad_ua_cpa_preset_button")
+                            ) {
+                                Text("🇺🇦 UA CPA")
+                            }
+                        }
                         OutlinedTextField(
                             value = textHeadline,
                             onValueChange = {
@@ -389,18 +414,30 @@ fun AdminAdEditorDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "HTML-Code (DE/Web)",
+                                text = "HTML-Code (UA / DE)",
                                 style = MaterialTheme.typography.labelLarge
                             )
-                            TextButton(
-                                onClick = {
-                                    htmlCode = DEFAULT_GERMAN_HTML_AD_SNIPPET
-                                    showHtmlPreview = true
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        htmlCode = DEFAULT_UKRAINIAN_HTML_AD_SNIPPET
+                                        showHtmlPreview = true
+                                    },
+                                    modifier = Modifier.testTag("ad_ua_html_template_button")
+                                ) {
+                                    Text("UA 🇺🇦")
                                 }
-                            ) {
-                                Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("DE Template")
+                                TextButton(
+                                    onClick = {
+                                        htmlCode = DEFAULT_GERMAN_HTML_AD_SNIPPET
+                                        showHtmlPreview = true
+                                    },
+                                    modifier = Modifier.testTag("ad_de_html_template_button")
+                                ) {
+                                    Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("DE")
+                                }
                             }
                         }
 
@@ -418,6 +455,20 @@ fun AdminAdEditorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("editor_ad_html_code")
+                        )
+
+                        Text(
+                            text = PortalText.tr(
+                                language,
+                                uk = "Підтримуються <img>, <a href=\"https://...\"> та #HEX-кольори. <script> (AdSense JS) вирізаються — вставляйте прямі UA-партнерські посилання.",
+                                de = "Unterstützt <img>, <a href=\"https://...\"> & #HEX-Farben. <script>-Tags werden aus Sicherheitsgründen entfernt.",
+                                en = "Supports <img>, <a href=\"https://...\"> & #HEX colors. <script> tags (e.g. AdSense JS) are stripped — use direct partner links.",
+                                he = "תומך ב-<img>, <a href=\"https://...\"> וצבעי #HEX. תגיות <script> מוסרות — השתמשו בקישור שותפים ישיר.",
+                                fr = "Prend en charge <img>, <a href=\"https://...\"> et #HEX. Les balises <script> sont supprimées.",
+                                ru = "Поддерживаются <img>, <a href=\"https://...\"> и #HEX-цвета. Теги <script> (AdSense JS) вырезаются — используйте прямые UA-партнёрские ссылки."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         OutlinedButton(
@@ -647,6 +698,17 @@ fun AdminAdEditorDialog(
         }
     }
 }
+
+private val DEFAULT_UKRAINIAN_HTML_AD_SNIPPET = """
+<div style="font-family:sans-serif;background:linear-gradient(135deg,#0057B7,#003B7E);color:#fff;padding:14px 16px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;">
+  <div>
+    <div style="font-size:10px;font-weight:700;opacity:0.9;letter-spacing:0.6px;">РЕКЛАМА • УКРАЇНА 🇺🇦</div>
+    <div style="font-size:15px;font-weight:800;margin-top:3px;">Кешбек та промокоди UA до -60%!</div>
+    <div style="font-size:12px;opacity:0.92;margin-top:2px;">SalesDoubler / Admitad партнерська пропозиція</div>
+  </div>
+  <a href="https://www.salesdoubler.com.ua" style="background:#FFD700;color:#1A1C1E;text-decoration:none;font-weight:800;font-size:12px;padding:9px 13px;border-radius:10px;white-space:nowrap;">Забрати →</a>
+</div>
+""".trimIndent()
 
 private val DEFAULT_GERMAN_HTML_AD_SNIPPET = """
 <div style="font-family:sans-serif;background:linear-gradient(135deg,#FF5722,#FF8A65);color:#fff;padding:14px 16px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;">

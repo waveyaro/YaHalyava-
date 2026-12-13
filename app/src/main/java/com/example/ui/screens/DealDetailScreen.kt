@@ -65,6 +65,7 @@ import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
+import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.DealAiHelperMode
 import com.example.ui.DealAiHelperState
 import com.example.ui.PortalText
@@ -73,6 +74,7 @@ import com.example.ui.components.BadgePill
 import com.example.ui.components.DealMediaImage
 import com.example.ui.components.SocialShareSection
 import com.example.ui.components.SocialShareTarget
+import com.example.ui.components.SponsoredPartnerPill
 import com.example.ui.components.YaHalyavaVerifiedMarkPill
 import com.example.ui.components.YaHalyavaWatermarkBadge
 import com.example.ui.components.YarovoyStudioFooter
@@ -239,10 +241,18 @@ fun DealDetailScreen(
 
             item(key = "meta_and_title") {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    val sponsoredRegion = SponsoredPartnerRegion.fromDeal(deal)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (sponsoredRegion != SponsoredPartnerRegion.NONE) {
+                            SponsoredPartnerPill(
+                                region = sponsoredRegion,
+                                language = language,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
                         if (badge != DealBadge.NONE) {
                             BadgePill(
                                 badge = badge,
