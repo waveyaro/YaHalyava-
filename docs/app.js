@@ -250,6 +250,15 @@
     return map[uri] || uri;
   }
 
+  function resolveRawFallbackUrl(uri) {
+    const resolved = resolveImageUrl(uri);
+    if (resolved.startsWith("assets/")) {
+      const fileName = resolved.slice("assets/".length);
+      return `https://raw.githubusercontent.com/waveyaro/YaHalyava-/main/app/src/main/res/drawable/${fileName}`;
+    }
+    return "";
+  }
+
   function partnerRegionOf(deal) {
     const k = (deal.syncKey || "").toLowerCase();
     if (k.startsWith("sponsored_ua_")) return "ua";
@@ -290,7 +299,8 @@
     }
 
     const visual = document.getElementById("modalVisual");
-    visual.innerHTML = `<img src="${resolveImageUrl(deal.imageUri)}" alt="${escapeHtml(deal.title)}" onerror="this.style.display='none'" />`;
+    const modalFallback = resolveRawFallbackUrl(deal.imageUri);
+    visual.innerHTML = `<img src="${resolveImageUrl(deal.imageUri)}" data-fallback="${escapeHtml(modalFallback)}" alt="${escapeHtml(deal.title)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}else{this.style.display='none';}" />`;
 
     document.getElementById("modalBrand").textContent = deal.brandName || "YaHalyava";
     document.getElementById("modalExpiry").textContent = deal.expiresAtLabel || "";
@@ -349,10 +359,11 @@
       ? `<button class="promo-copy-btn focusable" type="button">📋 ${escapeHtml(deal.promoCode)}</button>`
       : "";
 
+    const cardFallback = resolveRawFallbackUrl(deal.imageUri);
     card.innerHTML = `
       ${ribbonHtml}
       <div class="card-visual">
-        <img src="${resolveImageUrl(deal.imageUri)}" alt="${escapeHtml(deal.title)}" onerror="this.style.display='none'" />
+        <img src="${resolveImageUrl(deal.imageUri)}" data-fallback="${escapeHtml(cardFallback)}" alt="${escapeHtml(deal.title)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}else{this.style.display='none';}" />
         <div class="visual-top-row">
           <div class="visual-badges">
             ${deal.badge ? `<span class="badge-pill">${escapeHtml(deal.badge)}</span>` : ""}

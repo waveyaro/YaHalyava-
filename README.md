@@ -1,6 +1,12 @@
-# YaHalyava Android App
+# YaHalyava Android App & Web Portal
 
 [![Build YaHalyava APK](https://github.com/waveyaro/YaHalyava-/actions/workflows/build-apk.yml/badge.svg)](https://github.com/waveyaro/YaHalyava-/actions/workflows/build-apk.yml)
+[![Deploy YaHalyava Website](https://github.com/waveyaro/YaHalyava-/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/waveyaro/YaHalyava-/actions/workflows/deploy-pages.yml)
+
+## Веб-сайт (Мобильный, ПК и Smart TV)
+
+- **Открыть сайт YaHalyava:** [https://waveyaro.github.io/YaHalyava-/](https://waveyaro.github.io/YaHalyava-/)
+- Если ссылка показывает **404**: откройте в GitHub **Settings → Pages → Build and deployment → Source** и выберите **GitHub Actions** (либо **Deploy from a branch → `main` → `/docs`**), затем дождитесь завершения сборки во вкладке **Actions**.
 
 ## Скачать и установить APK на смартфон Android
 
