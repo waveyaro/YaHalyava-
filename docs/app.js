@@ -250,6 +250,15 @@
     return map[uri] || uri;
   }
 
+  function resolveLocalDrawableFallbackUrl(uri) {
+    const resolved = resolveImageUrl(uri);
+    if (resolved.startsWith("assets/")) {
+      const fileName = resolved.slice("assets/".length);
+      return `../app/src/main/res/drawable/${fileName}`;
+    }
+    return "";
+  }
+
   function resolveRawFallbackUrl(uri) {
     const resolved = resolveImageUrl(uri);
     if (resolved.startsWith("assets/")) {
@@ -258,6 +267,21 @@
     }
     return "";
   }
+
+  window.handleYaHalyavaImgError = function (img) {
+    const step = Number(img.dataset.errStep || "0");
+    if (step === 0 && img.dataset.localFallback) {
+      img.dataset.errStep = "1";
+      img.src = img.dataset.localFallback;
+      return;
+    }
+    if (step <= 1 && img.dataset.rawFallback) {
+      img.dataset.errStep = "2";
+      img.src = img.dataset.rawFallback;
+      return;
+    }
+    img.style.display = "none";
+  };
 
   function partnerRegionOf(deal) {
     const k = (deal.syncKey || "").toLowerCase();
@@ -299,8 +323,9 @@
     }
 
     const visual = document.getElementById("modalVisual");
-    const modalFallback = resolveRawFallbackUrl(deal.imageUri);
-    visual.innerHTML = `<img src="${resolveImageUrl(deal.imageUri)}" data-fallback="${escapeHtml(modalFallback)}" alt="${escapeHtml(deal.title)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}else{this.style.display='none';}" />`;
+    const modalLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
+    const modalRawFallback = resolveRawFallbackUrl(deal.imageUri);
+    visual.innerHTML = `<img src="${resolveImageUrl(deal.imageUri)}" data-local-fallback="${escapeHtml(modalLocalFallback)}" data-raw-fallback="${escapeHtml(modalRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />`;
 
     document.getElementById("modalBrand").textContent = deal.brandName || "YaHalyava";
     document.getElementById("modalExpiry").textContent = deal.expiresAtLabel || "";
@@ -359,11 +384,12 @@
       ? `<button class="promo-copy-btn focusable" type="button">📋 ${escapeHtml(deal.promoCode)}</button>`
       : "";
 
-    const cardFallback = resolveRawFallbackUrl(deal.imageUri);
+    const cardLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
+    const cardRawFallback = resolveRawFallbackUrl(deal.imageUri);
     card.innerHTML = `
       ${ribbonHtml}
       <div class="card-visual">
-        <img src="${resolveImageUrl(deal.imageUri)}" data-fallback="${escapeHtml(cardFallback)}" alt="${escapeHtml(deal.title)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}else{this.style.display='none';}" />
+        <img src="${resolveImageUrl(deal.imageUri)}" data-local-fallback="${escapeHtml(cardLocalFallback)}" data-raw-fallback="${escapeHtml(cardRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />
         <div class="visual-top-row">
           <div class="visual-badges">
             ${deal.badge ? `<span class="badge-pill">${escapeHtml(deal.badge)}</span>` : ""}

@@ -922,7 +922,17 @@ html[data-device="tv"] .tv-remote-bar {
   box-shadow: var(--shadow-md);
 }
 
-/* Responsive Phone Breakpoint */
+/* Responsive Phone Breakpoint & Manual Mobile Mode */
+html[data-device="mobile"] .nav-rail {
+  display: none;
+}
+html[data-device="mobile"] .bottom-nav {
+  display: flex;
+}
+html[data-device="mobile"] .main-stage {
+  padding-bottom: 84px;
+}
+
 @media (max-width: 719px) {
   .nav-rail {
     display: none;
