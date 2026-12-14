@@ -578,7 +578,11 @@ fun YaHalyavaApp(
 
     Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 720.dp
+        val adaptiveMetrics = com.example.ui.components.rememberAdaptiveDeviceMetrics(
+            availableWidth = maxWidth,
+            availableHeight = maxHeight
+        )
+        val useRail = adaptiveMetrics.useNavigationRail
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),

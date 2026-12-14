@@ -79,6 +79,7 @@ fun HeroSpotlightCard(
             .fillMaxWidth()
             .height(216.dp)
             .clip(RoundedCornerShape(22.dp))
+            .adaptiveFocusHighlight(cornerRadius = 22.dp)
             .clickable(onClick = onClick)
             .testTag("hero_deal_card_${deal.id}"),
         shape = RoundedCornerShape(22.dp),
@@ -202,6 +203,7 @@ fun DealFeedCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
+            .adaptiveFocusHighlight(cornerRadius = 18.dp)
             .clickable(onClick = onCardClick)
             .testTag("deal_card_${deal.id}"),
         shape = RoundedCornerShape(18.dp),

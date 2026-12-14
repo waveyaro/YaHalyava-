@@ -172,6 +172,7 @@ fun FeaturedSponsoredHeroCard(
             .fillMaxWidth()
             .height(226.dp)
             .clip(RoundedCornerShape(22.dp))
+            .adaptiveFocusHighlight(accentColor = theme.ctaBg, cornerRadius = 22.dp)
             .clickable(onClick = onClick)
             .testTag("featured_sponsored_hero_${deal.id}"),
         shape = RoundedCornerShape(22.dp),
@@ -338,6 +339,7 @@ fun FeaturedSponsoredDealCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
+            .adaptiveFocusHighlight(accentColor = theme.ctaBg, cornerRadius = 20.dp)
             .clickable(onClick = onCardClick)
             .testTag("featured_sponsored_deal_card_${deal.id}"),
         shape = RoundedCornerShape(20.dp),

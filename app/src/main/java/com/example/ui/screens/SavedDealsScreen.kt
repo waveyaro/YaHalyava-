@@ -55,121 +55,142 @@ fun SavedDealsScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 760.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            item(key = "saved_header") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YaHalyavaLogo(language = language, compact = true)
-                    Text(
-                        text = PortalText.tr(
-                            language,
-                            uk = "Моя скарбничка шари",
-                            de = "Gespeicherte Aktionen",
-                            en = "Saved Deals",
-                            he = "מבצעים שמורים",
-                            fr = "Offres enregistrées",
-                            ru = "Избранные акции"
-                        ),
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                }
+            val adaptive = com.example.ui.components.rememberAdaptiveDeviceMetrics(maxWidth, maxHeight)
+            val savedRows = androidx.compose.runtime.remember(bookmarkedDeals, adaptive.feedColumns) {
+                bookmarkedDeals.chunked(adaptive.feedColumns.coerceAtLeast(1))
             }
 
-            if (bookmarkedDeals.isEmpty()) {
-                item(key = "saved_empty") {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = adaptive.maxContentWidth),
+                contentPadding = PaddingValues(adaptive.horizontalPadding),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item(key = "saved_header") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        YaHalyavaLogo(language = language, compact = true)
+                        Text(
+                            text = PortalText.tr(
+                                language,
+                                uk = "Моя скарбничка шари",
+                                de = "Gespeicherte Aktionen",
+                                en = "Saved Deals",
+                                he = "מבצעים שמורים",
+                                fr = "Offres enregistrées",
+                                ru = "Избранные акции"
+                            ),
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    }
+                }
+
+                if (bookmarkedDeals.isEmpty()) {
+                    item(key = "saved_empty") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.BookmarkBorder,
-                                contentDescription = null,
-                                tint = CoralPrimary,
-                                modifier = Modifier.size(44.dp)
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = PortalText.tr(
-                                    language,
-                                    uk = "У скарбничці поки порожньо!",
-                                    de = "Noch keine Favoriten gespeichert",
-                                    en = "No saved deals yet",
-                                    he = "אין מבצעים שמורים עדיין",
-                                    fr = "Aucun favori pour l'instant",
-                                    ru = "Пока нет сохранённых акций"
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = PortalText.tr(
-                                    language,
-                                    uk = "Натисни на закладку на будь-якій акції, щоб не загубити халяву.",
-                                    de = "Tippe auf das Lesezeichen-Symbol, um spannende Deals zu merken.",
-                                    en = "Tap the bookmark icon on any deal to save it for later.",
-                                    he = "לחץ על סמל הסימנייה כדי לשמור מבצעים לכאן.",
-                                    fr = "Appuyez sur le signet d'une offre pour l'enregistrer ici.",
-                                    ru = "Нажмите на значок закладки на любой карточке, чтобы сохранить её здесь."
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
+                            Column(
+                                modifier = Modifier.padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BookmarkBorder,
+                                    contentDescription = null,
+                                    tint = CoralPrimary,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "У скарбничці поки порожньо!",
+                                        de = "Noch keine Favoriten gespeichert",
+                                        en = "No saved deals yet",
+                                        he = "אין מבצעים שמורים עדיין",
+                                        fr = "Aucun favori pour l'instant",
+                                        ru = "Пока нет сохранённых акций"
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Натисни на закладку на будь-якій акції, щоб не загубити халяву.",
+                                        de = "Tippe auf das Lesezeichen-Symbol, um spannende Deals zu merken.",
+                                        en = "Tap the bookmark icon on any deal to save it for later.",
+                                        he = "לחץ על סמל הסימנייה כדי לשמור מבצעים לכאן.",
+                                        fr = "Appuyez sur le signet d'une offre pour l'enregistrer ici.",
+                                        ru = "Нажмите на значок закладки на любой карточке, чтобы сохранить её здесь."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(savedRows, key = { row -> "saved_row_${row.first().id}" }) { rowDeals ->
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            rowDeals.forEach { deal ->
+                                DealFeedCard(
+                                    deal = deal,
+                                    language = language,
+                                    onCardClick = { onDealClick(deal) },
+                                    onBookmarkClick = { onBookmarkClick(deal) },
+                                    onCopyPromoCode = { code ->
+                                        clipboard.setText(AnnotatedString(code))
+                                        onShowMessage(
+                                            PortalText.tr(
+                                                language,
+                                                uk = "Промокод скопійовано: $code",
+                                                de = "Code kopiert: $code",
+                                                en = "Code copied: $code",
+                                                he = "הקוד הועתק: $code",
+                                                fr = "Code copié : $code",
+                                                ru = "Промокод скопирован: $code"
+                                            )
+                                        )
+                                    },
+                                    onShareClick = {
+                                        shareToSocialTarget(
+                                            context = context,
+                                            clipboard = clipboard,
+                                            target = SocialShareTarget.SYSTEM_CHOOSER,
+                                            title = deal.title,
+                                            summary = deal.summary,
+                                            url = deal.targetUrl,
+                                            promoCode = deal.promoCode,
+                                            language = language,
+                                            onShowMessage = onShowMessage
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(adaptive.feedColumns - rowDeals.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-            } else {
-                items(bookmarkedDeals, key = { it.id }) { deal ->
-                    DealFeedCard(
-                        deal = deal,
-                        language = language,
-                        onCardClick = { onDealClick(deal) },
-                        onBookmarkClick = { onBookmarkClick(deal) },
-                        onCopyPromoCode = { code ->
-                            clipboard.setText(AnnotatedString(code))
-                            onShowMessage(
-                                PortalText.tr(
-                                    language,
-                                    uk = "Промокод скопійовано: $code",
-                                    de = "Code kopiert: $code",
-                                    en = "Code copied: $code",
-                                    he = "הקוד הועתק: $code",
-                                    fr = "Code copié : $code",
-                                    ru = "Промокод скопирован: $code"
-                                )
-                            )
-                        },
-                        onShareClick = {
-                            shareToSocialTarget(
-                                context = context,
-                                clipboard = clipboard,
-                                target = SocialShareTarget.SYSTEM_CHOOSER,
-                                title = deal.title,
-                                summary = deal.summary,
-                                url = deal.targetUrl,
-                                promoCode = deal.promoCode,
-                                language = language,
-                                onShowMessage = onShowMessage
-                            )
-                        }
-                    )
-                }
-            }
 
-            item(key = "saved_footer") {
-                YarovoyStudioFooter(language = language)
+                item(key = "saved_footer") {
+                    YarovoyStudioFooter(language = language)
+                }
             }
         }
     }

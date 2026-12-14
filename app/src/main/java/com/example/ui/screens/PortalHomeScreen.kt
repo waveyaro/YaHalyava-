@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -82,6 +83,8 @@ import com.example.firebase.HunterBadgeProfile
 import com.example.ui.PortalText
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.DealFeedCard
+import com.example.ui.components.DeviceFormFactor
+import com.example.ui.components.DeviceFormFactorBadge
 import com.example.ui.components.GitHubAppUpdateBanner
 import com.example.ui.components.GitHubLiveAnnouncementBanner
 import com.example.ui.components.HeroSpotlightCard
@@ -92,6 +95,7 @@ import com.example.ui.components.TopPatrioticBanner
 import com.example.ui.components.UkrainianHumorBanner
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.rememberAdaptiveDeviceMetrics
 import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
 
@@ -154,22 +158,28 @@ fun PortalHomeScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val adaptive = rememberAdaptiveDeviceMetrics(maxWidth, maxHeight)
+        val hPad = adaptive.horizontalPadding
+        val dealRows = remember(deals, adaptive.feedColumns) {
+            deals.chunked(adaptive.feedColumns.coerceAtLeast(1))
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 760.dp),
+                .widthIn(max = adaptive.maxContentWidth),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "patriotic_banner") {
                 TopPatrioticBanner(
                     language = language,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    modifier = Modifier.padding(start = hPad, end = hPad, top = 8.dp)
                 )
             }
 
@@ -180,7 +190,7 @@ fun PortalHomeScreen(
                         language = language,
                         isAutoMode = isHolidayAutoMode,
                         onDismiss = { bannerDismissedForHoliday = true },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = hPad)
                     )
                 }
             }
@@ -193,7 +203,7 @@ fun PortalHomeScreen(
                         language = language,
                         onInstallNow = onInstallAppUpdate,
                         onDismiss = { onDismissAppUpdate(release.versionCode) },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = hPad)
                     )
                 }
             }
@@ -204,7 +214,7 @@ fun PortalHomeScreen(
                         announcement = announcement,
                         language = language,
                         onDismiss = { onDismissLiveAnnouncement(announcement.id) },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = hPad)
                     )
                 }
             }
@@ -218,7 +228,7 @@ fun PortalHomeScreen(
                     onOpenAdmin = onOpenAdmin,
                     onOpenUserCabinet = onOpenUserCabinet,
                     isUserLoggedIn = currentUser != null,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = hPad, vertical = 6.dp)
                 )
             }
 
@@ -269,7 +279,7 @@ fun PortalHomeScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = hPad)
                         .testTag("search_deals_input")
                 )
             }
@@ -278,7 +288,7 @@ fun PortalHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = hPad),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -424,7 +434,7 @@ fun PortalHomeScreen(
                     }
                 }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = hPad),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(effectiveButtons, key = { it.categoryKey }) { catButton ->
@@ -472,7 +482,7 @@ fun PortalHomeScreen(
                     humorAutoRotate = humorAutoRotate,
                     humorIntervalSeconds = humorIntervalSeconds,
                     onNextJoke = onNextJoke,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = hPad)
                 )
             }
 
@@ -483,7 +493,7 @@ fun PortalHomeScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = hPad)
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onOpenUserCabinet)
                         .testTag("home_user_club_card")
@@ -549,7 +559,7 @@ fun PortalHomeScreen(
                     border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = hPad)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onOpenHunterQuiz)
@@ -620,7 +630,7 @@ fun PortalHomeScreen(
                     language = language,
                     onOpenPricing = onOpenAdPricing,
                     onOpenAdvertiserCabinet = onOpenAdvertiserCabinet,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = hPad)
                 )
             }
 
@@ -630,7 +640,7 @@ fun PortalHomeScreen(
                         ad = ad,
                         language = language,
                         onAdClicked = onAdClick,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = hPad)
                     )
                 }
             }
@@ -648,12 +658,12 @@ fun PortalHomeScreen(
                             ru = "Главные акции"
                         ),
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = hPad)
                     )
                 }
                 item(key = "featured_carousel") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        contentPadding = PaddingValues(horizontal = hPad),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(featuredDeals, key = { "hero_${it.id}" }) { deal ->
@@ -677,7 +687,7 @@ fun PortalHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = hPad),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -697,13 +707,25 @@ fun PortalHomeScreen(
                         } else {
                             activeCategoryTitle
                         },
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        text = "${deals.size}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = CoralPrimary
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (adaptive.formFactor != DeviceFormFactor.PHONE) {
+                            DeviceFormFactorBadge(
+                                metrics = adaptive,
+                                language = language
+                            )
+                        }
+                        Text(
+                            text = "${deals.size}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = CoralPrimary
+                        )
+                    }
                 }
             }
 
@@ -712,7 +734,7 @@ fun PortalHomeScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = hPad),
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -760,47 +782,58 @@ fun PortalHomeScreen(
                     }
                 }
             } else {
-                itemsIndexed(deals, key = { _, item -> "deal_${item.id}" }) { index, deal ->
+                itemsIndexed(dealRows, key = { _, row -> "deal_row_${row.first().id}" }) { rowIndex, rowDeals ->
                     Column(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = hPad),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        DealFeedCard(
-                            deal = deal,
-                            language = language,
-                            onCardClick = { onDealClick(deal) },
-                            onBookmarkClick = { onBookmarkClick(deal) },
-                            onCopyPromoCode = { code ->
-                                clipboard.setText(AnnotatedString(code))
-                                onShowMessage(
-                                    PortalText.tr(
-                                        language,
-                                        uk = "Промокод скопійовано: $code",
-                                        de = "Code kopiert: $code",
-                                        en = "Code copied: $code",
-                                        he = "הקוד הועתק: $code",
-                                        fr = "Code copié : $code",
-                                        ru = "Промокод скопирован: $code"
-                                    )
-                                )
-                            },
-                            onShareClick = {
-                                shareToSocialTarget(
-                                    context = context,
-                                    clipboard = clipboard,
-                                    target = SocialShareTarget.SYSTEM_CHOOSER,
-                                    title = deal.title,
-                                    summary = deal.summary,
-                                    url = deal.targetUrl,
-                                    promoCode = deal.promoCode,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            rowDeals.forEach { deal ->
+                                DealFeedCard(
+                                    deal = deal,
                                     language = language,
-                                    onShowMessage = onShowMessage
+                                    onCardClick = { onDealClick(deal) },
+                                    onBookmarkClick = { onBookmarkClick(deal) },
+                                    onCopyPromoCode = { code ->
+                                        clipboard.setText(AnnotatedString(code))
+                                        onShowMessage(
+                                            PortalText.tr(
+                                                language,
+                                                uk = "Промокод скопійовано: $code",
+                                                de = "Code kopiert: $code",
+                                                en = "Code copied: $code",
+                                                he = "הקוד הועתק: $code",
+                                                fr = "Code copié : $code",
+                                                ru = "Промокод скопирован: $code"
+                                            )
+                                        )
+                                    },
+                                    onShareClick = {
+                                        shareToSocialTarget(
+                                            context = context,
+                                            clipboard = clipboard,
+                                            target = SocialShareTarget.SYSTEM_CHOOSER,
+                                            title = deal.title,
+                                            summary = deal.summary,
+                                            url = deal.targetUrl,
+                                            promoCode = deal.promoCode,
+                                            language = language,
+                                            onShowMessage = onShowMessage
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
-                        )
+                            repeat(adaptive.feedColumns - rowDeals.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
 
-                        if (feedAds.isNotEmpty() && (index + 1) % 2 == 0) {
-                            val ad = feedAds[((index + 1) / 2 - 1) % feedAds.size]
+                        if (feedAds.isNotEmpty() && (rowIndex + 1) % 2 == 0) {
+                            val ad = feedAds[((rowIndex + 1) / 2 - 1) % feedAds.size]
                             AdPlacementBlock(
                                 ad = ad,
                                 language = language,
@@ -817,7 +850,7 @@ fun PortalHomeScreen(
                         socialChannels = socialChannels,
                         language = language,
                         onShowMessage = onShowMessage,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = hPad)
                     )
                 }
             }
@@ -829,7 +862,7 @@ fun PortalHomeScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = hPad)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onOpenFeedback)
