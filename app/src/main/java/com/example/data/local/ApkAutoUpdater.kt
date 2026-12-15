@@ -19,9 +19,10 @@ import kotlinx.coroutines.withContext
 object ApkAutoUpdater {
     private const val UPDATES_DIR = "updates"
     private const val MIN_VALID_APK_BYTES = 100_000L
-    private const val CONNECT_TIMEOUT_MS = 10_000
-    private const val READ_TIMEOUT_MS = 30_000
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 90_000
     private const val MAX_REDIRECTS = 6
+    private const val MAX_DOWNLOAD_ATTEMPTS = 3
 
     fun updatesDirectory(context: Context): File =
         File(context.cacheDir, UPDATES_DIR).apply { if (!exists()) mkdirs() }
@@ -95,72 +96,90 @@ object ApkAutoUpdater {
             return@withContext Result.success(destFile)
         }
 
+        val tmpFile = File(updatesDirectory(context), "YaHalyava-v$versionCode.apk.tmp")
+
         // Remove older cached APK files before downloading the newest version
         updatesDirectory(context).listFiles()?.forEach { old ->
-            if (old.name != destFile.name) {
+            if (old.name != destFile.name && old.name != tmpFile.name) {
                 runCatching { old.delete() }
             }
         }
+        var lastError: Throwable? = null
 
-        val tmpFile = File(updatesDirectory(context), "YaHalyava-v$versionCode.apk.tmp")
-        var conn: HttpURLConnection? = null
-        try {
-            conn = openWithRedirects(apkUrl)
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                return@withContext Result.failure(IllegalStateException("HTTP_$code"))
-            }
-            val totalBytes = conn.contentLengthLong
-            var downloadedBytes = 0L
-            var lastReportedPct = -1
+        for (attempt in 1..MAX_DOWNLOAD_ATTEMPTS) {
+            var conn: HttpURLConnection? = null
+            try {
+                val existingBytes = if (tmpFile.exists()) tmpFile.length() else 0L
+                conn = openWithRedirects(apkUrl, resumeFromBytes = existingBytes)
+                val code = conn.responseCode
+                if (code == 416) {
+                    runCatching { tmpFile.delete() }
+                    continue
+                }
+                if (code !in 200..299) {
+                    throw IllegalStateException("HTTP_$code")
+                }
 
-            onProgress(0)
-            conn.inputStream.use { input ->
-                FileOutputStream(tmpFile).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        output.write(buffer, 0, read)
-                        downloadedBytes += read
-                        if (totalBytes > 0L) {
-                            val pct = ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 99)
-                            if (pct >= lastReportedPct + 2) {
-                                lastReportedPct = pct
-                                onProgress(pct)
+                val isPartial = code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
+                if (!isPartial && tmpFile.exists()) {
+                    runCatching { tmpFile.delete() }
+                }
+
+                val contentLen = conn.contentLengthLong
+                val baseBytes = if (isPartial) existingBytes else 0L
+                val totalBytes = if (contentLen > 0L) baseBytes + contentLen else -1L
+                var downloadedBytes = baseBytes
+                var lastReportedPct = if (totalBytes > 0L) ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 99) else 0
+
+                onProgress(lastReportedPct)
+                conn.inputStream.use { input ->
+                    FileOutputStream(tmpFile, isPartial).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            downloadedBytes += read
+                            if (totalBytes > 0L) {
+                                val pct = ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                                if (pct >= lastReportedPct + 2) {
+                                    lastReportedPct = pct
+                                    onProgress(pct)
+                                }
                             }
                         }
+                        output.flush()
                     }
-                    output.flush()
                 }
-            }
 
-            if (!isValidApkFile(tmpFile)) {
-                runCatching { tmpFile.delete() }
-                return@withContext Result.failure(IllegalStateException("INVALID_APK_FILE"))
-            }
+                if (!isValidApkFile(tmpFile)) {
+                    runCatching { tmpFile.delete() }
+                    throw IllegalStateException("INVALID_APK_FILE")
+                }
 
-            if (destFile.exists()) {
-                destFile.delete()
+                if (destFile.exists()) {
+                    destFile.delete()
+                }
+                if (!tmpFile.renameTo(destFile)) {
+                    tmpFile.copyTo(destFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                onProgress(100)
+                return@withContext Result.success(destFile)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                lastError = t
+            } finally {
+                conn?.disconnect()
             }
-            if (!tmpFile.renameTo(destFile)) {
-                tmpFile.copyTo(destFile, overwrite = true)
-                tmpFile.delete()
-            }
-            onProgress(100)
-            Result.success(destFile)
-        } catch (ce: CancellationException) {
-            runCatching { tmpFile.delete() }
-            throw ce
-        } catch (t: Throwable) {
-            runCatching { tmpFile.delete() }
-            Result.failure(t)
-        } finally {
-            conn?.disconnect()
         }
+
+        runCatching { tmpFile.delete() }
+        Result.failure(lastError ?: IllegalStateException("DOWNLOAD_FAILED"))
     }
 
-    private fun openWithRedirects(initialUrl: String): HttpURLConnection {
+    private fun openWithRedirects(initialUrl: String, resumeFromBytes: Long = 0L): HttpURLConnection {
         var currentUrl = initialUrl
         var redirects = 0
         while (redirects < MAX_REDIRECTS) {
@@ -171,6 +190,9 @@ object ApkAutoUpdater {
                 instanceFollowRedirects = false
                 useCaches = false
                 setRequestProperty("User-Agent", "YaHalyava-Android/${BuildConfig.VERSION_NAME}")
+                if (resumeFromBytes > 0L) {
+                    setRequestProperty("Range", "bytes=$resumeFromBytes-")
+                }
             }
             val status = conn.responseCode
             if (status in listOf(301, 302, 303, 307, 308)) {
