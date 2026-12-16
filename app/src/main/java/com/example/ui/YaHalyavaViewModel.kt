@@ -114,6 +114,9 @@ class YaHalyavaViewModel(
             AdminPreferencesRepository.DEFAULT_ADMIN_EMAIL
         )
 
+    val autoUpdateAppMode: StateFlow<Boolean> = adminPrefs.autoUpdateAppMode
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     private val _selectedCategoryKey = MutableStateFlow(DealCategory.ALL.name)
     val selectedCategoryKey: StateFlow<String> = _selectedCategoryKey.asStateFlow()
 
@@ -585,6 +588,16 @@ class YaHalyavaViewModel(
         }
     }
 
+    fun setAutoUpdateAppMode(enabled: Boolean) {
+        viewModelScope.launch {
+            adminPrefs.setAutoUpdateAppMode(enabled)
+            val pendingRelease = _gitHubSyncState.value.availableUpdate
+            if (enabled && pendingRelease != null && _gitHubSyncState.value.apkDownloadStatus == ApkDownloadStatus.IDLE) {
+                startAutomaticApkDownload(pendingRelease, forcePrompt = false)
+            }
+        }
+    }
+
     fun dismissLiveAnnouncement(announcementId: String) {
         viewModelScope.launch {
             adminPrefs.setDismissedAnnouncementId(announcementId)
@@ -658,7 +671,8 @@ class YaHalyavaViewModel(
                 lastError = syncError
             )
 
-            if (updateAvailable != null) {
+            val isAutoUpdateEnabled = adminPrefs.autoUpdateAppMode.first()
+            if (updateAvailable != null && isAutoUpdateEnabled) {
                 startAutomaticApkDownload(updateAvailable, forcePrompt = false)
             }
 

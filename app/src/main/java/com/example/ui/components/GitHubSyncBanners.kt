@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -135,6 +137,8 @@ fun GitHubAppUpdateBanner(
     language: PortalLanguage,
     onInstallNow: () -> Unit,
     onDismiss: () -> Unit,
+    isAutoUpdateEnabled: Boolean = true,
+    onToggleAutoUpdate: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -354,6 +358,58 @@ fun GitHubAppUpdateBanner(
                         )
                     }
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Режим:",
+                        de = "Modus:",
+                        en = "Mode:",
+                        he = "מצב:",
+                        fr = "Mode :",
+                        ru = "Режим:"
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                )
+                FilterChip(
+                    selected = isAutoUpdateEnabled,
+                    onClick = { onToggleAutoUpdate(true) },
+                    label = {
+                        Text(
+                            PortalText.tr(language, "Авто", "Auto", "Auto", "אוטומטי", "Auto", "Авто"),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CoralPrimary,
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("update_mode_auto_chip")
+                )
+                FilterChip(
+                    selected = !isAutoUpdateEnabled,
+                    onClick = { onToggleAutoUpdate(false) },
+                    label = {
+                        Text(
+                            PortalText.tr(language, "Вручну", "Manuell", "Manual", "ידני", "Manuel", "Вручную"),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CoralPrimary,
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("update_mode_manual_chip")
+                )
             }
         }
     }

@@ -341,6 +341,7 @@ fun YaHalyavaApp(
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val gitHubSyncState by viewModel.gitHubSyncState.collectAsStateWithLifecycle()
     val isPromoterSyncing by viewModel.isPromoterSyncing.collectAsStateWithLifecycle()
+    val autoUpdateAppMode by viewModel.autoUpdateAppMode.collectAsStateWithLifecycle()
 
     var fcmToken by remember { mutableStateOf("") }
     var topicNewContent by remember { mutableStateOf(true) }
@@ -798,7 +799,9 @@ fun YaHalyavaApp(
                                     launchSingleTop = true
                                 }
                             },
-                            onOpenAiAssistant = { showAiAssistantDialog = true }
+                            onOpenAiAssistant = { showAiAssistantDialog = true },
+                            isAutoUpdateEnabled = autoUpdateAppMode,
+                            onToggleAutoUpdate = viewModel::setAutoUpdateAppMode
                         )
                     }
 
@@ -1365,7 +1368,9 @@ fun YaHalyavaApp(
                         launchSingleTop = true
                     }
                 },
-                onOpenAiAssistant = { showAiAssistantDialog = true }
+                onOpenAiAssistant = { showAiAssistantDialog = true },
+                isAutoUpdateEnabled = autoUpdateAppMode,
+                onToggleAutoUpdate = viewModel::setAutoUpdateAppMode
             )
         }
 

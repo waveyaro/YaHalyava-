@@ -8,6 +8,7 @@ on:
       - 'portal-feed.json'
       - 'README.md'
       - 'docs/**'
+      - 'netlify.toml'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 

@@ -148,6 +148,39 @@ object YaHalyavaNotificationHelper {
         }
     }
 
+    fun showAppUpdatedNotification(context: Context, versionName: String): Boolean {
+        ensureNotificationChannels(context)
+        if (!hasNotificationPermission(context)) {
+            return false
+        }
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            90_401,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_NEW_CONTENT)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("YaHalyava v$versionName оновлено ✅")
+            .setContentText("Нова версія встановлена поверх старої — натисніть, щоб відкрити!")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+
+        return try {
+            NotificationManagerCompat.from(context).notify(90_401, builder.build())
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     suspend fun fetchFcmToken(): String {
         return try {
             FirebaseMessaging.getInstance().token.await().orEmpty()

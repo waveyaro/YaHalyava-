@@ -141,7 +141,9 @@ fun PortalHomeScreen(
     onOpenFeedback: () -> Unit = {},
     equippedHunterBadge: HunterBadgeProfile? = null,
     onOpenHunterQuiz: () -> Unit = {},
-    onOpenAiAssistant: () -> Unit = {}
+    onOpenAiAssistant: () -> Unit = {},
+    isAutoUpdateEnabled: Boolean = true,
+    onToggleAutoUpdate: (Boolean) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -203,6 +205,8 @@ fun PortalHomeScreen(
                         language = language,
                         onInstallNow = onInstallAppUpdate,
                         onDismiss = { onDismissAppUpdate(release.versionCode) },
+                        isAutoUpdateEnabled = isAutoUpdateEnabled,
+                        onToggleAutoUpdate = onToggleAutoUpdate,
                         modifier = Modifier.padding(horizontal = hPad)
                     )
                 }

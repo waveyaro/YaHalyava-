@@ -52,6 +52,7 @@ class AdminPreferencesRepository(private val context: Context) {
         val LAST_PROMPTED_UPDATE_VERSION_CODE = intPreferencesKey("last_prompted_update_version_code")
         val DISMISSED_ANNOUNCEMENT_ID = stringPreferencesKey("dismissed_announcement_id")
         val LAST_PROMOTER_SYNC_MILLIS = longPreferencesKey("last_promoter_sync_millis")
+        val AUTO_UPDATE_APP_MODE = booleanPreferencesKey("auto_update_app_mode")
     }
 
     companion object {
@@ -143,6 +144,10 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val dismissedAnnouncementId: Flow<String> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.DISMISSED_ANNOUNCEMENT_ID] ?: ""
+    }
+
+    val autoUpdateAppMode: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.AUTO_UPDATE_APP_MODE] ?: true
     }
 
     suspend fun setLanguage(language: PortalLanguage) {
@@ -244,6 +249,12 @@ class AdminPreferencesRepository(private val context: Context) {
     suspend fun setDismissedAnnouncementId(announcementId: String) {
         context.adminDataStore.edit { prefs ->
             prefs[Keys.DISMISSED_ANNOUNCEMENT_ID] = announcementId
+        }
+    }
+
+    suspend fun setAutoUpdateAppMode(enabled: Boolean) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.AUTO_UPDATE_APP_MODE] = enabled
         }
     }
 

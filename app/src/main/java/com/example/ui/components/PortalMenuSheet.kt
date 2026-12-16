@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -91,7 +92,9 @@ fun PortalMenuSheet(
     onOpenFeedback: () -> Unit = {},
     equippedHunterBadge: HunterBadgeProfile? = null,
     onOpenHunterQuiz: () -> Unit = {},
-    onOpenAiAssistant: () -> Unit = {}
+    onOpenAiAssistant: () -> Unit = {},
+    isAutoUpdateEnabled: Boolean = true,
+    onToggleAutoUpdate: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -826,6 +829,59 @@ fun PortalMenuSheet(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = CoralPrimary
+                            )
+                        }
+                    }
+                }
+
+                item(key = "menu_app_update_mode") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("menu_sheet_auto_update_mode")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "🔄 Оновлення додатку: ${if (isAutoUpdateEnabled) "Авто" else "Вручну"}",
+                                        de = "🔄 App-Updates: ${if (isAutoUpdateEnabled) "Auto" else "Manuell"}",
+                                        en = "🔄 App Updates: ${if (isAutoUpdateEnabled) "Auto" else "Manual"}",
+                                        he = "🔄 עדכוני אפליקציה: ${if (isAutoUpdateEnabled) "אוטומטי" else "ידני"}",
+                                        fr = "🔄 Mises à jour : ${if (isAutoUpdateEnabled) "Auto" else "Manuel"}",
+                                        ru = "🔄 Обновление приложения: ${if (isAutoUpdateEnabled) "Авто" else "Вручную"}"
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = if (isAutoUpdateEnabled) "Автозавантаження нової версії у фоні поверх старої" else "Завантажувати нову версію лише після вашого натискання",
+                                        de = if (isAutoUpdateEnabled) "Lädt Updates im Hintergrund automatisch herunter" else "Lädt Updates nur nach Ihrem Tipp",
+                                        en = if (isAutoUpdateEnabled) "Auto-download new APK in background while app is open" else "Download new APK only when you tap Update",
+                                        he = if (isAutoUpdateEnabled) "הורדה אוטומטית ברקע בעת פתיחת האפליקציה" else "הורדה רק בלחיצה ידנית",
+                                        fr = if (isAutoUpdateEnabled) "Téléchargement automatique en arrière-plan" else "Téléchargement manuel uniquement",
+                                        ru = if (isAutoUpdateEnabled) "Автозагрузка новой версии в фоне поверх старой" else "Скачивать новую версию только по вашему нажатию"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isAutoUpdateEnabled,
+                                onCheckedChange = onToggleAutoUpdate,
+                                modifier = Modifier.testTag("menu_sheet_auto_update_switch")
                             )
                         }
                     }
